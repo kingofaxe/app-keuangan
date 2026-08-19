@@ -16,18 +16,24 @@ export default function Riwayat({ data, token, wallet, onRefresh, onEdit }) {
     setSearch('');
   };
 
-  const txs = data.transactions
+  const isSearching = Boolean(search.trim());
+
+  const txsInMonth = data.transactions
     .filter(t => {
       const d = new Date(t.date);
       return d.getMonth()===month && d.getFullYear()===year;
     })
     .sort((a,b) => new Date(b.date)-new Date(a.date));
 
-  const filtered = !search.trim() ? txs : txs.filter(t => {
-    const q = search.toLowerCase();
-    return [t.sub_category_name, t.category_name, t.remark, t.date, String(t.amount)]
-      .some(v => (v||'').toLowerCase().includes(q));
-  });
+  const allTxs = [...data.transactions].sort((a,b) => new Date(b.date)-new Date(a.date));
+
+  const filtered = !isSearching
+    ? txsInMonth
+    : allTxs.filter(t => {
+        const q = search.toLowerCase();
+        return [t.sub_category_name, t.category_name, t.remark, t.date, String(t.amount)]
+          .some(v => (v||'').toLowerCase().includes(q));
+      });
 
   const deleteTx = async (id) => {
     const r = await swalConfirm('Hapus transaksi ini?');
@@ -40,13 +46,26 @@ export default function Riwayat({ data, token, wallet, onRefresh, onEdit }) {
     finally { setDeleting(null); }
   };
 
-  /* ── Hitung total bulan ini ── */
+  /* ── Hitung total bulan ini / hasil filter ── */
   const totInc = filtered.filter(t=>t.type==='income').reduce((s,t)=>s+Number(t.amount),0);
   const totExp = filtered.filter(t=>t.type!=='income').reduce((s,t)=>s+Number(t.amount),0);
 
   return (
     <div>
-      {/* MONTH NAV */}
+      {/* SEARCH (DI PALING ATAS) */}
+      <div style={s.searchWrap}>
+        <span style={s.searchIcon}>🔍</span>
+        <input style={s.searchInput} type="text" placeholder="Cari di semua transaksi, kategori, keterangan..."
+          value={search} onChange={e=>setSearch(e.target.value)} autoComplete="off"/>
+        {search && <button style={s.clearBtn} onClick={()=>setSearch('')}>×</button>}
+      </div>
+      {search && (
+        <div style={{fontSize:12,color:'var(--text-muted)',marginBottom:10,marginTop:-4}}>
+          Ditemukan {filtered.length} dari {data.transactions.length} total transaksi
+        </div>
+      )}
+
+      {/* MONTH NAV (Hanya tampil jika tidak sedang search atau tetap tampil sebagai navigator) */}
       <div style={s.nav}>
         <button style={s.arrow} onClick={()=>changeMonth(-1)}>←</button>
         <div style={{textAlign:'center'}}>
@@ -76,22 +95,9 @@ export default function Riwayat({ data, token, wallet, onRefresh, onEdit }) {
         </div>
       </div>
 
-      {/* SEARCH */}
-      <div style={s.searchWrap}>
-        <span style={s.searchIcon}>🔍</span>
-        <input style={s.searchInput} type="text" placeholder="Cari transaksi, kategori, keterangan..."
-          value={search} onChange={e=>setSearch(e.target.value)} autoComplete="off"/>
-        {search && <button style={s.clearBtn} onClick={()=>setSearch('')}>×</button>}
-      </div>
-      {search && (
-        <div style={{fontSize:12,color:'var(--text-muted)',marginBottom:10}}>
-          Ditemukan {filtered.length} dari {txs.length} transaksi
-        </div>
-      )}
-
       {!filtered.length && (
         <div style={s.empty}>
-          {search ? 'Tidak ada transaksi yang cocok.' : `Belum ada transaksi di ${MONTHS[month]} ${year}`}
+          {search ? 'Tidak ada transaksi yang cocok di seluruh data.' : `Belum ada transaksi di ${MONTHS[month]} ${year}`}
         </div>
       )}
 
