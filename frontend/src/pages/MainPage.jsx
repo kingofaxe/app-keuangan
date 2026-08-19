@@ -4,6 +4,29 @@ import { useAuth }  from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { apiFetch } from '../api';
 import { G, S, R, T, SH }  from '../theme';
+import {
+  BarChart3,
+  Calendar,
+  CalendarDays,
+  Wallet,
+  Landmark,
+  PlusCircle,
+  Zap,
+  History,
+  Tag,
+  Settings as SettingsIcon,
+  Sun,
+  Moon,
+  ShieldAlert,
+  LogOut,
+  User,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
+  Copy,
+  Edit3,
+  X
+} from 'lucide-react';
 import Dashboard     from '../components/Dashboard';
 import Mingguan      from '../components/Mingguan';
 import Tabungan      from '../components/Tabungan';
@@ -17,17 +40,17 @@ import DashboardReal from '../components/DashboardReal';
 import TransaksiCepat from '../components/TransaksiCepat';
 
 const MENU = [
-  { id:'dashboard', icon:'📊', label:'Tahunan'  },
-  { id:'mingguan',  icon:'📆', label:'Mingguan' },
-  { id:'real',      icon:'💎', label:'Saldo'    },
-  { id:'tabungan',  icon:'🏦', label:'Tabungan' },
-  { id:'bulanan',   icon:'📅', label:'Bulanan'  },
-  { id:'tambah',    icon:'➕', label:'Tambah'   },
-  { id:'cepat',     icon:'⚡', label:'Cepat'    },
-  { id:'riwayat',   icon:'📋', label:'Riwayat'  },
-  { id:'kategori',  icon:'🏷️', label:'Kategori' },
-  { id:'dompet',    icon:'👛', label:'Dompet'   },
-  { id:'settings',  icon:'⚙️', label:'Settings' },
+  { id:'dashboard', icon: BarChart3, label:'Tahunan'  },
+  { id:'mingguan',  icon: CalendarDays, label:'Mingguan' },
+  { id:'real',      icon: Wallet, label:'Saldo'    },
+  { id:'tabungan',  icon: Landmark, label:'Tabungan' },
+  { id:'bulanan',   icon: Calendar, label:'Bulanan'  },
+  { id:'tambah',    icon: PlusCircle, label:'Tambah'   },
+  { id:'cepat',     icon: Zap, label:'Cepat'    },
+  { id:'riwayat',   icon: History, label:'Riwayat'  },
+  { id:'kategori',  icon: Tag, label:'Kategori' },
+  { id:'dompet',    icon: Wallet, label:'Dompet'   },
+  { id:'settings',  icon: SettingsIcon, label:'Settings' },
 ];
 const NON_HIDEABLE = ['tambah','settings'];
 const DEFAULT_ORDER = MENU.map(m => m.id);
@@ -42,7 +65,7 @@ export default function MainPage() {
   const [section,    setSection]    = useState('dashboard');
   const [allData,    setAllData]    = useState({});
   const [activeData, setActiveData] = useState({ categories:[], transactions:[] });
-  const [status,     setStatus]     = useState({ msg:'⏳ Memuat...', type:'syncing' });
+  const [status,     setStatus]     = useState({ msg:'Memuat data...', type:'syncing' });
   const [loading,    setLoading]    = useState(false);
   const [editTx,     setEditTx]     = useState(null);
   const [dupTx,      setDupTx]      = useState(null);
@@ -111,8 +134,8 @@ export default function MainPage() {
         const { map, allCats } = await loadAllWallets(ws);
         setActiveData(map[ws[0].id] || { categories:[], transactions:[] });
         await loadPrefs(allCats);
-        setStatus({ msg:'✅ Terhubung', type:'' });
-      } catch { setStatus({ msg:'❌ Gagal koneksi', type:'error' }); }
+        setStatus({ msg:'Terhubung', type:'' });
+      } catch { setStatus({ msg:'Gagal koneksi', type:'error' }); }
       finally { setLoading(false); }
     })();
   }, []);
@@ -135,15 +158,15 @@ export default function MainPage() {
   const refresh = useCallback(async () => {
     if (!wallet) return;
     setLoading(true);
-    setStatus({ msg:'🔄 Menyinkron...', type:'syncing' });
+    setStatus({ msg:'Menyinkronkan...', type:'syncing' });
     try {
       const ws = await loadWallets();
       const { map } = await loadAllWallets(ws);
       const w = ws.find(x => x.id===wallet.id) || ws[0];
       setWallet(w);
       setActiveData(map[w.id] || { categories:[], transactions:[] });
-      setStatus({ msg:'✅ Tersinkron', type:'' });
-    } catch { setStatus({ msg:'⚠️ Gagal sinkron', type:'error' }); }
+      setStatus({ msg:'Tersinkron', type:'' });
+    } catch { setStatus({ msg:'Gagal sinkron', type:'error' }); }
     finally { setLoading(false); }
   }, [wallet, loadWallets, loadAllWallets]);
 
@@ -175,8 +198,8 @@ export default function MainPage() {
         {/* HEADER */}
         <div style={{ ...st.header, background: 'var(--bg-app)', color: 'var(--text)', borderBottom: '1px solid var(--border)', padding: '16px 20px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{ width: 42, height: 42, borderRadius: '50%', background: 'var(--primary-light)', border: '2px solid var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20 }}>
-              👤
+            <div style={{ width: 42, height: 42, borderRadius: '50%', background: 'var(--primary-light)', border: '1.5px solid var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text)' }}>
+              <User size={20} />
             </div>
             <div>
               <div style={{ fontSize: 10, color: 'var(--text-sub)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Welcome back,</div>
@@ -185,47 +208,54 @@ export default function MainPage() {
           </div>
           <div style={st.headerActions}>
             <button style={st.iconBtn} onClick={toggleDark} title={dark?'Mode Terang':'Mode Gelap'}>
-              {dark ? '☀️' : '🌙'}
+              {dark ? <Sun size={17} /> : <Moon size={17} />}
             </button>
             {isAdmin && (
-              <button style={{...st.headerBtn, background:'var(--primary)', border:'none', color: '#111'}}
+              <button style={{...st.headerBtn, background:'var(--primary)', border:'none', color: '#111', display:'flex', alignItems:'center', gap:4}}
                 onClick={() => navigate('/admin')}>
-                ⚙️ Admin
+                <ShieldAlert size={14} /> Admin
               </button>
             )}
-            <button style={{ ...st.headerBtn, background: 'rgba(0,0,0,0.03)', border: '1px solid var(--border)' }} onClick={() => { logout(); navigate('/login'); }}>
-              Keluar
+            <button style={{ ...st.headerBtn, background: 'rgba(0,0,0,0.03)', border: '1px solid var(--border)', display:'flex', alignItems:'center', gap:4 }} onClick={() => { logout(); navigate('/login'); }}>
+              <LogOut size={14} /> Keluar
             </button>
           </div>
         </div>
 
         {/* STATUS BAR */}
-        <div style={{padding:'5px 16px', fontSize:11, background:statusBg, color:statusClr, letterSpacing:.2}}>
-          {status.msg}
+        <div style={{padding:'6px 16px', fontSize:11, background:statusBg, color:statusClr, letterSpacing:.2, display:'flex', alignItems:'center', gap:6}}>
+          {status.type==='error' ? <AlertCircle size={13} /> : status.type==='syncing' ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle2 size={13} />}
+          <span>{status.msg}</span>
         </div>
 
         {/* WALLET TABS */}
         <div style={{ ...st.walletRow, background: 'var(--bg-page)', padding: '12px 16px', gap: 10 }}>
-          {wallets.map(w => (
-            <button key={w.id}
-              onClick={() => setWallet(w)}
-              style={{
-                ...st.walletBtn,
-                borderRadius: 16,
-                padding: '10px 14px',
-                border: wallet?.id===w.id ? '2px solid var(--primary)' : '2px solid var(--border)',
-                background: wallet?.id===w.id ? 'var(--primary)' : 'var(--bg-card)',
-                color: 'var(--text)',
-                boxShadow: wallet?.id===w.id ? 'var(--shadow-sm)' : 'none',
-                transition: 'all 0.2s',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 6
-              }}>
-              👛 {w.label}
-            </button>
-          ))}
+          {wallets.map(w => {
+            const cleanLabel = (w.label || '').replace(/^[\uD800-\uDBFF][\uDC00-\uDFFF]|\p{Emoji}\s*/gu, '').trim() || w.name;
+            const isSelected = wallet?.id===w.id;
+            return (
+              <button key={w.id}
+                onClick={() => setWallet(w)}
+                style={{
+                  ...st.walletBtn,
+                  borderRadius: 16,
+                  padding: '10px 14px',
+                  border: isSelected ? '2px solid var(--primary)' : '1.5px solid var(--border)',
+                  background: isSelected ? 'var(--primary)' : 'var(--bg-card)',
+                  color: isSelected ? '#111' : 'var(--text)',
+                  boxShadow: isSelected ? 'var(--shadow-sm)' : 'none',
+                  transition: 'all 0.2s',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  fontWeight: 700
+                }}>
+                <Wallet size={16} />
+                <span>{cleanLabel}</span>
+              </button>
+            );
+          })}
         </div>
 
         {/* BOTTOM NAV */}
@@ -242,6 +272,7 @@ export default function MainPage() {
         }}>
           {visibleMenu.map(m => {
             const isActive = section === m.id;
+            const IconComponent = m.icon;
             return (
               <button key={m.id}
                 style={{
@@ -253,7 +284,7 @@ export default function MainPage() {
                   padding: '8px 12px',
                   borderRadius: 16,
                   background: isActive ? 'var(--primary-light)' : 'transparent',
-                  color: isActive ? 'var(--text)' : 'var(--text-muted)',
+                  color: isActive ? 'var(--text)' : 'var(--text-sub)',
                   borderBottom: 'none',
                   minWidth: 56,
                   transition: 'all 0.2s ease',
@@ -261,8 +292,10 @@ export default function MainPage() {
                   fontWeight: isActive ? '800' : '500'
                 }}
                 onClick={() => setSection(m.id)}>
-                <span style={{ fontSize: 18, display: 'block', marginBottom: 2 }}>{m.icon}</span>
-                <span style={{ fontSize: 9, display: 'block', letterSpacing: '-0.1px' }}>{m.label}</span>
+                <div style={{ marginBottom: 3, display:'flex', alignItems:'center', justifyContent:'center' }}>
+                  <IconComponent size={20} strokeWidth={isActive ? 2.5 : 1.8} />
+                </div>
+                <span style={{ fontSize: 10, display: 'block', letterSpacing: '-0.1px' }}>{m.label}</span>
               </button>
             );
           })}
@@ -292,9 +325,13 @@ export default function MainPage() {
         <div style={st.overlay} onClick={() => setEditTx(null)}>
           <div style={st.modal} onClick={e => e.stopPropagation()}>
             <div style={st.modalHead}>
-              <span style={{fontWeight:700, fontSize:15, color:'var(--text)'}}>✏️ Edit Transaksi</span>
-              <button style={{background:'none',border:'none',fontSize:22,color:'var(--text-muted)',cursor:'pointer'}}
-                onClick={() => setEditTx(null)}>×</button>
+              <div style={{fontWeight:700, fontSize:15, color:'var(--text)', display:'flex', alignItems:'center', gap:8}}>
+                <Edit3 size={18} /> Edit Transaksi
+              </div>
+              <button style={{background:'none',border:'none',color:'var(--text-muted)',cursor:'pointer',display:'flex',alignItems:'center'}}
+                onClick={() => setEditTx(null)}>
+                <X size={20} />
+              </button>
             </div>
             <TambahForm data={activeData} token={token} wallet={wallet} editTx={editTx}
               onRefresh={refresh} onDone={() => setEditTx(null)}/>
@@ -307,9 +344,13 @@ export default function MainPage() {
         <div style={st.overlay} onClick={() => setDupTx(null)}>
           <div style={st.modal} onClick={e => e.stopPropagation()}>
             <div style={st.modalHead}>
-              <span style={{fontWeight:700, fontSize:15, color:'var(--text)'}}>📋 Buat Transaksi Serupa</span>
-              <button style={{background:'none',border:'none',fontSize:22,color:'var(--text-muted)',cursor:'pointer'}}
-                onClick={() => setDupTx(null)}>×</button>
+              <div style={{fontWeight:700, fontSize:15, color:'var(--text)', display:'flex', alignItems:'center', gap:8}}>
+                <Copy size={18} /> Buat Transaksi Serupa
+              </div>
+              <button style={{background:'none',border:'none',color:'var(--text-muted)',cursor:'pointer',display:'flex',alignItems:'center'}}
+                onClick={() => setDupTx(null)}>
+                <X size={20} />
+              </button>
             </div>
             <TambahForm data={activeData} token={token} wallet={wallet} editTx={dupTx}
               onRefresh={refresh} onDone={() => setDupTx(null)}/>

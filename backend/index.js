@@ -302,9 +302,13 @@ app.post('/api/transactions', auth, async (req, res) => {
     const { wallet_id, category_id, sub_category_id, type, amount, date, remark } = req.body;
     const w = await pool.query('SELECT id FROM wallets WHERE id=$1 AND user_id=$2', [wallet_id,req.user.id]);
     if (!w.rows.length) return res.status(403).json({ error: 'Forbidden' });
+
+    const cleanCatId = category_id && category_id !== 'null' ? parseInt(category_id, 10) : null;
+    const cleanSubCatId = sub_category_id && sub_category_id !== 'null' ? parseInt(sub_category_id, 10) : null;
+
     const r = await pool.query(
       'INSERT INTO transactions (wallet_id,category_id,sub_category_id,type,amount,date,remark) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *',
-      [wallet_id,category_id,sub_category_id||null,type,amount,date,remark||'']
+      [wallet_id,cleanCatId,cleanSubCatId,type,amount,date,remark||'']
     );
     res.json(r.rows[0]);
   } catch(e) { res.status(500).json({ error: e.message }); }
@@ -313,10 +317,13 @@ app.post('/api/transactions', auth, async (req, res) => {
 app.put('/api/transactions/:id', auth, async (req, res) => {
   try {
     const { category_id, sub_category_id, type, amount, date, remark } = req.body;
+    const cleanCatId = category_id && category_id !== 'null' ? parseInt(category_id, 10) : null;
+    const cleanSubCatId = sub_category_id && sub_category_id !== 'null' ? parseInt(sub_category_id, 10) : null;
+
     const r = await pool.query(
       `UPDATE transactions SET category_id=$1,sub_category_id=$2,type=$3,amount=$4,date=$5,remark=$6,updated_at=NOW()
        WHERE id=$7 AND wallet_id IN (SELECT id FROM wallets WHERE user_id=$8) RETURNING *`,
-      [category_id,sub_category_id||null,type,amount,date,remark||'',req.params.id,req.user.id]
+      [cleanCatId,cleanSubCatId,type,amount,date,remark||'',req.params.id,req.user.id]
     );
     if (!r.rows.length) return res.status(404).json({ error: 'Not found' });
 

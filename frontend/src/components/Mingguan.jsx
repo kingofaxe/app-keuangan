@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { fRp, NOW } from '../api';
+import { ChevronLeft, ChevronRight, Calendar, ArrowUpRight, ListOrdered } from 'lucide-react';
 
 function getMondayOf(date) {
   const d = new Date(date);
@@ -73,12 +74,16 @@ export default function Mingguan({ data }) {
     <div>
       {/* NAV */}
       <div style={s.nav}>
-        <button style={s.arrow} onClick={prevWeek}>←</button>
+        <button style={s.arrow} onClick={prevWeek}>
+          <ChevronLeft size={18} />
+        </button>
         <div style={{textAlign:'center'}}>
           <div style={{fontSize:16,fontWeight:800,color:'var(--text)'}}>Mingguan</div>
           <div style={{fontSize:11,color:'var(--text-sub)',marginTop:2}}>{weekLabel}</div>
         </div>
-        <button style={s.arrow} onClick={nextWeek}>→</button>
+        <button style={s.arrow} onClick={nextWeek}>
+          <ChevronRight size={18} />
+        </button>
       </div>
 
       {/* SUMMARY CARD */}
@@ -92,7 +97,9 @@ export default function Mingguan({ data }) {
 
       {/* BAR CHART HARIAN */}
       <div style={s.section}>
-        <div style={s.secTitle}>📅 Pengeluaran per Hari</div>
+        <div style={s.secTitle}>
+          <Calendar size={15} color="var(--primary)" /> Pengeluaran per Hari
+        </div>
         <div style={{display:'flex',gap:4,alignItems:'flex-end',height:80,padding:'0 4px'}}>
           {dayEntries.map(([dateStr, val]) => {
             const d       = new Date(dateStr + 'T00:00:00');
@@ -114,7 +121,9 @@ export default function Mingguan({ data }) {
 
       {/* PENGELUARAN PER SUB KATEGORI */}
       <div style={s.section}>
-        <div style={s.secTitle}>💸 Pengeluaran per Sub Kategori</div>
+        <div style={s.secTitle}>
+          <ArrowUpRight size={15} color="#ef4444" /> Pengeluaran per Sub Kategori
+        </div>
         {expEntries.length === 0 && (
           <div style={{textAlign:'center',color:'var(--text-muted)',fontSize:13,padding:'16px 0'}}>
             Belum ada pengeluaran minggu ini
@@ -136,7 +145,7 @@ export default function Mingguan({ data }) {
           );
         })}
         {expEntries.length > 0 && (
-          <div style={{display:'flex',justifyContent:'space-between',padding:'12px 14px',borderRadius:12,fontWeight:700,fontSize:13,background:'#fee2e2',color:'#991b1b',marginTop:12,border:'1px solid var(--border)'}}>
+          <div style={{display:'flex',justifyContent:'space-between',padding:'12px 14px',borderRadius:12,fontWeight:700,fontSize:13,background:'rgba(239,68,68,0.1)',color:'#dc2626',marginTop:12,border:'1px solid rgba(239,68,68,0.2)'}}>
             <span>Total Pengeluaran</span><span>{fRp(totExp)}</span>
           </div>
         )}
@@ -145,7 +154,9 @@ export default function Mingguan({ data }) {
       {/* DETAIL TRANSAKSI PENGELUARAN */}
       {txs.filter(t=>t.type==='expense').length > 0 && (
         <div style={s.section}>
-          <div style={s.secTitle}>📋 Detail Transaksi Pengeluaran</div>
+          <div style={s.secTitle}>
+            <ListOrdered size={15} color="var(--primary)" /> Detail Transaksi Pengeluaran
+          </div>
           {txs.filter(t=>t.type==='expense').sort((a,b)=>new Date(b.date)-new Date(a.date)).map(t => {
             const label = t.sub_category_name || t.category_name || '-';
             return (
@@ -167,11 +178,11 @@ export default function Mingguan({ data }) {
 }
 
 const s = {
-  nav:         {display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:14,padding:'14px 18px',background:'var(--bg-section)',borderRadius:18,border:'1px solid var(--border)'},
-  arrow:       {width:38,height:38,border:'2px solid var(--border)',background:'var(--bg-card)',color:'var(--text)',borderRadius:12,fontSize:16,fontWeight:'bold',cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center'},
+  nav:         {display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:14,padding:'12px 18px',background:'var(--bg-section)',borderRadius:18,border:'1px solid var(--border)'},
+  arrow:       {width:38,height:38,border:'1.5px solid var(--border)',background:'var(--bg-card)',color:'var(--text)',borderRadius:12,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center'},
   summaryCard: {background:'var(--bg-card)',border:'1.5px solid var(--border)',padding:20,borderRadius:20,marginBottom:16,textAlign:'center',boxShadow:'var(--shadow-sm)'},
   section:     {background:'var(--bg-card)',borderRadius:20,border:'1px solid var(--border)',padding:16,marginBottom:14,boxShadow:'var(--shadow-sm)'},
-  secTitle:    {fontWeight:700,fontSize:14,marginBottom:12,color:'var(--text)'},
+  secTitle:    {fontWeight:700,fontSize:14,marginBottom:12,color:'var(--text)',display:'flex',alignItems:'center',gap:6},
   expRow:      {padding:'8px 4px',borderBottom:'1px solid var(--row-border)'},
   txRow:       {display:'flex',alignItems:'center',gap:8,padding:'10px 12px',marginBottom:6,background:'var(--bg-section)',borderRadius:14,border:'1px solid var(--border)'},
 };

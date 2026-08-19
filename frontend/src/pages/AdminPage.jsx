@@ -6,6 +6,31 @@ import { apiFetch, fRp, MONTHS, NOW } from '../api';
 import { G, R, S, T, SH, sSection, sSecTitle, sRow, sTotalRow, sNavBar, sArrowBtn, sSummaryCard, sSummaryRow, sSummaryItem } from '../theme';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 import DashboardReal from '../components/DashboardReal';
+import { 
+  Users, 
+  UserPlus, 
+  ShieldAlert, 
+  LogOut, 
+  ArrowLeft, 
+  BarChart2, 
+  Calendar, 
+  CalendarDays, 
+  Wallet, 
+  Landmark, 
+  ChevronLeft, 
+  ChevronRight, 
+  Plus, 
+  Edit3, 
+  Trash2, 
+  Save, 
+  ArrowDownLeft, 
+  ArrowUpRight,
+  Shield,
+  Eye,
+  Check,
+  X,
+  Settings
+} from 'lucide-react';
 
 const COLORS = ['#667eea','#22c55e','#f59e0b','#ef4444','#8b5cf6','#0ea5e9','#ec4899','#14b8a6','#f97316','#6366f1','#84cc16','#06b6d4'];
 
@@ -26,47 +51,42 @@ const CustomTooltip = ({ active, payload }) => {
   if (!active || !payload?.length) return null;
   const item = payload[0];
   return (
-    <div style={{background:'#fff',border:'1px solid #e5e7eb',borderRadius:8,padding:'8px 12px',fontSize:12,boxShadow:'0 4px 12px rgba(0,0,0,.12)'}}>
-      <div style={{fontWeight:700,marginBottom:2}}>{item.name}</div>
+    <div style={{background:'var(--bg-card)',border:'1px solid var(--border)',borderRadius:10,padding:'8px 12px',fontSize:12,boxShadow:'var(--shadow-md)'}}>
+      <div style={{fontWeight:700,marginBottom:2,color:'var(--text)'}}>{item.name}</div>
       <div style={{color:item.fill,fontWeight:600}}>{fRp(item.value)}</div>
     </div>
   );
 };
 
 // ─── ADMIN DASHBOARD NAVIGATOR ───────────────
-// ─── HELPERS ──────────────────────────────────
-
-function getMondayAdmin(date) {
-  const d = new Date(date);
-  const day = d.getDay();
-  const diff = day === 0 ? -6 : 1 - day;
-  d.setDate(d.getDate() + diff); d.setHours(0,0,0,0); return d;
-}
-function addDaysAdmin(date, n) { const d = new Date(date); d.setDate(d.getDate()+n); return d; }
-function formatTglAdmin(date) { return date.toLocaleDateString('id-ID',{day:'2-digit',month:'short'}); }
-// Pakai string lokal supaya tidak kena timezone offset saat filter
-function toLocalStr(date) {
-  const d = new Date(date);
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-}
-
-// ─── ADMIN DASHBOARD NAV ──────────────────────
 function AdminDashboardNav({ transactions, wallets, allData, realBalanceItems, prefs }) {
-  const TABS = ['📅 Bulanan','📆 Mingguan','💎 Saldo Real'];
+  const TABS = [
+    { label: 'Bulanan', icon: Calendar },
+    { label: 'Mingguan', icon: CalendarDays },
+    { label: 'Saldo Real', icon: Wallet }
+  ];
   const [tabIdx, setTabIdx] = useState(0);
+
+  const CurrentTabIcon = TABS[tabIdx].icon;
 
   return (
     <div>
-      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'10px 14px',background:'#f8f9fa',borderRadius:10,marginBottom:12}}>
-        <button style={{width:32,height:32,border:'2px solid #e5e7eb',background:'#fff',borderRadius:7,fontSize:14,fontWeight:'bold',cursor:'pointer'}}
-          onClick={()=>setTabIdx(i=>Math.max(0,i-1))} disabled={tabIdx===0}>←</button>
-        <div style={{fontWeight:700,fontSize:14}}>{TABS[tabIdx]}</div>
-        <button style={{width:32,height:32,border:'2px solid #e5e7eb',background:'#fff',borderRadius:7,fontSize:14,fontWeight:'bold',cursor:'pointer'}}
-          onClick={()=>setTabIdx(i=>Math.min(TABS.length-1,i+1))} disabled={tabIdx===TABS.length-1}>→</button>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'10px 14px',background:'var(--bg-section)',borderRadius:14,marginBottom:12,border:'1px solid var(--border)'}}>
+        <button style={{width:32,height:32,border:'1.5px solid var(--border)',background:'var(--bg-card)',color:'var(--text)',borderRadius:8,fontSize:14,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center'}}
+          onClick={()=>setTabIdx(i=>Math.max(0,i-1))} disabled={tabIdx===0}>
+          <ChevronLeft size={16} />
+        </button>
+        <div style={{fontWeight:700,fontSize:13,display:'flex',alignItems:'center',gap:6,color:'var(--text)'}}>
+          <CurrentTabIcon size={16} /> {TABS[tabIdx].label}
+        </div>
+        <button style={{width:32,height:32,border:'1.5px solid var(--border)',background:'var(--bg-card)',color:'var(--text)',borderRadius:8,fontSize:14,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center'}}
+          onClick={()=>setTabIdx(i=>Math.min(TABS.length-1,i+1))} disabled={tabIdx===TABS.length-1}>
+          <ChevronRight size={16} />
+        </button>
       </div>
       <div style={{display:'flex',justifyContent:'center',gap:6,marginBottom:12}}>
         {TABS.map((_,i)=>(
-          <div key={i} style={{width:8,height:8,borderRadius:'50%',background:i===tabIdx?'#667eea':'#e5e7eb',cursor:'pointer',transition:'all .2s'}} onClick={()=>setTabIdx(i)}/>
+          <div key={i} style={{width:8,height:8,borderRadius:'50%',background:i===tabIdx?'var(--primary)':'var(--border)',cursor:'pointer',transition:'all .2s'}} onClick={()=>setTabIdx(i)}/>
         ))}
       </div>
       {tabIdx===0 && <AdminBulanan transactions={transactions} wallets={wallets} allData={allData}/>}
@@ -76,19 +96,16 @@ function AdminDashboardNav({ transactions, wallets, allData, realBalanceItems, p
   );
 }
 
-// ─── ADMIN BULANAN (hanya bulan ini, tidak bisa pindah) ───
+// ─── ADMIN BULANAN ───
 function AdminBulanan({ transactions, wallets, allData }) {
-  // Locked ke bulan ini saja
   const thisMonth = NOW.getMonth();
   const thisYear  = NOW.getFullYear();
 
-  // Filter bulan ini, per wallet
   const txsThisMonth = transactions.filter(t => {
     const d = new Date(t.date);
     return d.getMonth() === thisMonth && d.getFullYear() === thisYear;
   });
 
-  // Hitung total semua wallet
   let totInc = 0, totExp = 0;
   txsThisMonth.forEach(t => {
     if (t.type === 'income') totInc += Number(t.amount);
@@ -96,7 +113,6 @@ function AdminBulanan({ transactions, wallets, allData }) {
   });
   const saldo = totInc - totExp;
 
-  // Kelompokkan per wallet
   const walletStats = wallets.map(w => {
     const wtxs = txsThisMonth.filter(t => t.wallet_id === w.id);
     let wInc = 0, wExp = 0;
@@ -119,32 +135,33 @@ function AdminBulanan({ transactions, wallets, allData }) {
 
   return (
     <div>
-      {/* HEADER — bulan ini, tidak ada tombol navigasi */}
-      <div style={{padding:'10px 14px',background:'#f8f9fa',borderRadius:10,marginBottom:12,textAlign:'center'}}>
-        <div style={{fontSize:13,fontWeight:700,color:'#374151'}}>📅 {MONTHS[thisMonth]} {thisYear}</div>
-        <div style={{fontSize:11,color:'#9ca3af',marginTop:2}}>Semua Dompet — Bulan Ini</div>
+      <div style={{padding:'10px 14px',background:'var(--bg-section)',borderRadius:14,marginBottom:12,textAlign:'center',border:'1px solid var(--border)'}}>
+        <div style={{fontSize:13,fontWeight:700,color:'var(--text)',display:'flex',alignItems:'center',justifyContent:'center',gap:6}}>
+          <Calendar size={14} /> {MONTHS[thisMonth]} {thisYear}
+        </div>
+        <div style={{fontSize:11,color:'var(--text-sub)',marginTop:2}}>Semua Dompet — Bulan Ini</div>
       </div>
 
-      {/* SUMMARY CARD */}
-      <div style={{background:'linear-gradient(135deg,#667eea,#764ba2)',color:'#fff',padding:18,borderRadius:14,marginBottom:14,textAlign:'center'}}>
-        <div style={{fontSize:11,opacity:.75,marginBottom:3}}>Saldo Bulan Ini</div>
-        <div style={{fontSize:26,fontWeight:800,marginBottom:10,color:saldo>=0?'#fff':'#fca5a5'}}>{fRp(saldo)}</div>
+      <div style={{background:'var(--bg-card)',border:'1.5px solid var(--border)',padding:18,borderRadius:16,marginBottom:14,textAlign:'center'}}>
+        <div style={{fontSize:11,color:'var(--text-sub)',marginBottom:3}}>Saldo Bulan Ini</div>
+        <div style={{fontSize:26,fontWeight:800,marginBottom:10,color:saldo>=0?'#22c55e':'#ef4444'}}>{fRp(saldo)}</div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8}}>
-          <div style={{background:'rgba(255,255,255,.18)',padding:'9px 10px',borderRadius:9,fontSize:11,display:'flex',flexDirection:'column',gap:2}}>
-            <span>💰 Pemasukan</span><strong>{fRp(totInc)}</strong>
+          <div style={{background:'var(--bg-section)',border:'1px solid var(--border)',padding:'9px 10px',borderRadius:10,fontSize:11,display:'flex',flexDirection:'column',gap:2}}>
+            <span style={{color:'var(--text-sub)',display:'flex',alignItems:'center',justifyContent:'center',gap:4}}><ArrowDownLeft size={13} color="#22c55e"/> Pemasukan</span><strong style={{color:'#22c55e'}}>{fRp(totInc)}</strong>
           </div>
-          <div style={{background:'rgba(255,255,255,.18)',padding:'9px 10px',borderRadius:9,fontSize:11,display:'flex',flexDirection:'column',gap:2}}>
-            <span>💸 Pengeluaran</span><strong>{fRp(totExp)}</strong>
+          <div style={{background:'var(--bg-section)',border:'1px solid var(--border)',padding:'9px 10px',borderRadius:10,fontSize:11,display:'flex',flexDirection:'column',gap:2}}>
+            <span style={{color:'var(--text-sub)',display:'flex',alignItems:'center',justifyContent:'center',gap:4}}><ArrowUpRight size={13} color="#ef4444"/> Pengeluaran</span><strong style={{color:'#ef4444'}}>{fRp(totExp)}</strong>
           </div>
         </div>
       </div>
 
-      {/* PIE CHARTS gabungan semua dompet */}
       {txsThisMonth.length > 0 && (
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10,marginBottom:14}}>
-          {[['💰 Pemasukan', incData, 0], ['💸 Pengeluaran', expData, 4]].map(([title, data, off]) => (
-            <div key={title} style={{background:'#fff',borderRadius:11,boxShadow:'0 1px 5px rgba(0,0,0,.08)',padding:'12px 10px'}}>
-              <div style={{fontSize:11,fontWeight:700,marginBottom:6,color:'#374151'}}>{title}</div>
+          {[{title:'Pemasukan', data:incData, off:0, type:'income'}, {title:'Pengeluaran', data:expData, off:4, type:'expense'}].map(({title, data, off, type}) => (
+            <div key={title} style={{background:'var(--bg-card)',border:'1px solid var(--border)',borderRadius:14,padding:'12px 10px'}}>
+              <div style={{fontSize:11,fontWeight:700,marginBottom:6,color:'var(--text)',display:'flex',alignItems:'center',gap:4}}>
+                {type==='income'?<ArrowDownLeft size={13} color="#22c55e"/>:<ArrowUpRight size={13} color="#ef4444"/>} {title}
+              </div>
               {data.length ? (
                 <ResponsiveContainer width="100%" height={140}>
                   <PieChart>
@@ -155,86 +172,92 @@ function AdminBulanan({ transactions, wallets, allData }) {
                   </PieChart>
                 </ResponsiveContainer>
               ) : (
-                <div style={{textAlign:'center',color:'#9ca3af',fontSize:12,padding:20}}>Belum ada</div>
+                <div style={{textAlign:'center',color:'var(--text-muted)',fontSize:12,padding:20}}>Belum ada</div>
               )}
             </div>
           ))}
         </div>
       )}
 
-      {/* RINCIAN PER DOMPET */}
       {walletStats.length === 0 && (
-        <div style={{textAlign:'center',color:'#9ca3af',fontSize:13,padding:20}}>Belum ada transaksi bulan ini</div>
+        <div style={{textAlign:'center',color:'var(--text-muted)',fontSize:13,padding:20}}>Belum ada transaksi bulan ini</div>
       )}
-      {walletStats.map(({ wallet: w, incCat, expCat, totInc: wInc, totExp: wExp, saldo: wSaldo }) => (
-        <div key={w.id} style={{border:'2px solid #e5e7eb',borderRadius:12,marginBottom:12,overflow:'hidden'}}>
-          {/* Wallet header */}
-          <div style={{background:'linear-gradient(135deg,#667eea,#764ba2)',color:'#fff',padding:'8px 14px',display:'flex',justifyContent:'space-between',alignItems:'center'}}>
-            <span style={{fontWeight:700,fontSize:13}}>👛 {w.label}</span>
-            <span style={{fontSize:12,fontWeight:600,color:wSaldo>=0?'#fff':'#fca5a5'}}>Saldo: {fRp(wSaldo)}</span>
-          </div>
-          <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:0}}>
-            {[['💰 Pemasukan', incCat, wInc, 'income'], ['💸 Pengeluaran', expCat, wExp, 'expense']].map(([label, map, total, type]) => {
-              const keys = Object.keys(map).sort((a,b)=>map[b]-map[a]);
-              const color = type==='income'?'#22c55e':'#ef4444';
-              const bg    = type==='income'?'#dcfce7':'#fee2e2';
-              const tc    = type==='income'?'#166534':'#991b1b';
-              return (
-                <div key={label} style={{borderRight:type==='income'?'1px solid #e5e7eb':'none'}}>
-                  <div style={{fontSize:11,fontWeight:700,padding:'6px 10px',background:bg,color:tc}}>{label}</div>
-                  {!keys.length && <div style={{textAlign:'center',color:'#9ca3af',fontSize:11,padding:8}}>-</div>}
-                  {keys.map(c=>(
-                    <div key={c} style={{display:'flex',justifyContent:'space-between',padding:'5px 10px',borderBottom:'1px solid #f3f4f6',fontSize:11}}>
-                      <span style={{flex:1,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',marginRight:4}}>{c}</span>
-                      <span style={{color,fontWeight:700,whiteSpace:'nowrap'}}>{fRp(map[c])}</span>
+      {walletStats.map(({ wallet: w, incCat, expCat, totInc: wInc, totExp: wExp, saldo: wSaldo }) => {
+        const cleanName = (w.label || '').replace(/^[\uD800-\uDBFF][\uDC00-\uDFFF]|\p{Emoji}\s*/gu, '').trim();
+        return (
+          <div key={w.id} style={{border:'1px solid var(--border)',borderRadius:14,marginBottom:12,overflow:'hidden',background:'var(--bg-card)'}}>
+            <div style={{background:'var(--bg-section)',borderBottom:'1px solid var(--border)',padding:'10px 14px',display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+              <span style={{fontWeight:700,fontSize:13,color:'var(--text)',display:'flex',alignItems:'center',gap:6}}>
+                <Wallet size={15} /> {cleanName}
+              </span>
+              <span style={{fontSize:12,fontWeight:700,color:wSaldo>=0?'#22c55e':'#ef4444'}}>Saldo: {fRp(wSaldo)}</span>
+            </div>
+            <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:0}}>
+              {[{label:'Pemasukan', map:incCat, total:wInc, type:'income'}, {label:'Pengeluaran', map:expCat, total:wExp, type:'expense'}].map(({label, map, total, type}) => {
+                const keys = Object.keys(map).sort((a,b)=>map[b]-map[a]);
+                const color = type==='income'?'#22c55e':'#ef4444';
+                const bg    = type==='income'?'rgba(34,197,94,0.1)':'rgba(239,68,68,0.1)';
+                const tc    = type==='income'?'#166534':'#991b1b';
+                const Icon = type==='income'?ArrowDownLeft:ArrowUpRight;
+                return (
+                  <div key={label} style={{borderRight:type==='income'?'1px solid var(--border)':'none'}}>
+                    <div style={{fontSize:11,fontWeight:700,padding:'7px 10px',background:bg,color:tc,display:'flex',alignItems:'center',gap:4}}>
+                      <Icon size={12}/> {label}
                     </div>
-                  ))}
-                  {keys.length > 0 && (
-                    <div style={{display:'flex',justifyContent:'space-between',padding:'6px 10px',fontWeight:700,fontSize:11,background:color,color:'#fff'}}>
-                      <span>Total</span><span>{fRp(total)}</span>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+                    {!keys.length && <div style={{textAlign:'center',color:'var(--text-muted)',fontSize:11,padding:8}}>-</div>}
+                    {keys.map(c=>(
+                      <div key={c} style={{display:'flex',justifyContent:'space-between',padding:'5px 10px',borderBottom:'1px solid var(--row-border)',fontSize:11}}>
+                        <span style={{flex:1,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',marginRight:4,color:'var(--text-sub)'}}>{c}</span>
+                        <span style={{color,fontWeight:700,whiteSpace:'nowrap'}}>{fRp(map[c])}</span>
+                      </div>
+                    ))}
+                    {keys.length > 0 && (
+                      <div style={{display:'flex',justifyContent:'space-between',padding:'6px 10px',fontWeight:700,fontSize:11,background:'var(--bg-section)',borderTop:'1px solid var(--border)',color:'var(--text)'}}>
+                        <span>Total</span><span style={{color}}>{fRp(total)}</span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
 
-// ─── ADMIN MINGGUAN (navigasi dibatasi dalam bulan ini) ───
+// ─── ADMIN MINGGUAN ───
 function AdminMingguan({ transactions, wallets, allData }) {
   const thisMonth = NOW.getMonth();
   const thisYear  = NOW.getFullYear();
-  const [weekStart, setWeekStart] = useState(() => getMondayAdmin(NOW));
-  const weekEnd = addDaysAdmin(weekStart, 6);
+  const [weekStart, setWeekStart] = useState(() => {
+    const d = new Date(NOW);
+    const day = d.getDay();
+    const diff = day === 0 ? -6 : 1 - day;
+    d.setDate(d.getDate() + diff); d.setHours(0,0,0,0); return d;
+  });
+  const weekEnd = new Date(weekStart);
+  weekEnd.setDate(weekEnd.getDate() + 6);
 
-  // Cek apakah boleh ke minggu sebelumnya/berikutnya (masih di bulan ini)
-  const prevMonday = addDaysAdmin(weekStart, -7);
-  const nextMonday = addDaysAdmin(weekStart, 7);
-  const canPrev = prevMonday.getMonth() === thisMonth && prevMonday.getFullYear() === thisYear
-                  || weekStart.getMonth() === thisMonth; // masih bisa mundur kalau minggu ini masih di bulan ini
-  // Lebih tepat: cek apakah ada hari dari minggu sebelumnya yang masih di bulan ini
-  const canGoPrev = addDaysAdmin(weekStart, -1).getMonth() === thisMonth;
-  const canGoNext = addDaysAdmin(weekEnd, 1).getMonth() === thisMonth;
+  const canGoPrev = new Date(weekStart.getTime() - 86400000).getMonth() === thisMonth;
+  const canGoNext = new Date(weekEnd.getTime() + 86400000).getMonth() === thisMonth;
 
-  const prevWeek = () => { if (canGoPrev) setWeekStart(p => addDaysAdmin(p, -7)); };
-  const nextWeek = () => { if (canGoNext) setWeekStart(p => addDaysAdmin(p, 7)); };
+  const prevWeek = () => { if (canGoPrev) { const d = new Date(weekStart); d.setDate(d.getDate()-7); setWeekStart(d); } };
+  const nextWeek = () => { if (canGoNext) { const d = new Date(weekStart); d.setDate(d.getDate()+7); setWeekStart(d); } };
 
-  // Set tanggal lokal dalam minggu ini
   const weekDates = new Set();
-  for (let i = 0; i < 7; i++) weekDates.add(toLocalStr(addDaysAdmin(weekStart, i)));
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(weekStart); d.setDate(d.getDate()+i);
+    weekDates.add(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`);
+  }
 
-  // Filter: hanya transaksi minggu ini (dan bulan ini)
   const txsWeek = transactions.filter(t => {
-    const ds = toLocalStr(t.date);
-    const d  = new Date(t.date);
+    const d = new Date(t.date);
+    const ds = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
     return weekDates.has(ds) && d.getMonth() === thisMonth && d.getFullYear() === thisYear;
   });
 
-  // Hitung total semua dompet
   let totInc = 0, totExp = 0;
   txsWeek.forEach(t => {
     if (t.type === 'income') totInc += Number(t.amount);
@@ -242,7 +265,6 @@ function AdminMingguan({ transactions, wallets, allData }) {
   });
   const saldo = totInc - totExp;
 
-  // Kelompokkan per dompet
   const walletStats = wallets.map(w => {
     const wtxs = txsWeek.filter(t => t.wallet_id === w.id);
     let wInc = 0, wExp = 0;
@@ -258,62 +280,69 @@ function AdminMingguan({ transactions, wallets, allData }) {
     return { wallet: w, txs: wtxs, expBySub, totInc: wInc, totExp: wExp, saldo: wInc - wExp };
   }).filter(ws => ws.txs.length > 0);
 
-  const weekLabel = `${formatTglAdmin(weekStart)} - ${formatTglAdmin(weekEnd)} ${weekEnd.getFullYear()}`;
+  const formatTgl = d => d.toLocaleDateString('id-ID', { day:'2-digit', month:'short' });
+  const weekLabel = `${formatTgl(weekStart)} – ${formatTgl(weekEnd)} ${weekEnd.getFullYear()}`;
 
   return (
     <div>
-      {/* NAV — dengan indikator apakah bisa navigasi */}
-      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:12,padding:'10px 14px',background:'#f8f9fa',borderRadius:10}}>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:12,padding:'10px 14px',background:'var(--bg-section)',borderRadius:14,border:'1px solid var(--border)'}}>
         <button
-          style={{width:34,height:34,border:'2px solid #e5e7eb',background:canGoPrev?'#fff':'#f3f4f6',borderRadius:8,fontSize:15,fontWeight:'bold',cursor:canGoPrev?'pointer':'not-allowed',opacity:canGoPrev?1:0.4}}
-          onClick={prevWeek}>←</button>
+          style={{width:32,height:32,border:'1.5px solid var(--border)',background:canGoPrev?'var(--bg-card)':'transparent',borderRadius:8,cursor:canGoPrev?'pointer':'not-allowed',opacity:canGoPrev?1:0.3,display:'flex',alignItems:'center',justifyContent:'center',color:'var(--text)'}}
+          onClick={prevWeek} disabled={!canGoPrev}>
+          <ChevronLeft size={16} />
+        </button>
         <div style={{textAlign:'center'}}>
-          <div style={{fontSize:13,fontWeight:700}}>📆 Mingguan</div>
-          <div style={{fontSize:11,color:'#9ca3af'}}>{weekLabel}</div>
-          <div style={{fontSize:10,color:'#667eea',marginTop:2}}>Semua Dompet — {MONTHS[thisMonth]} {thisYear}</div>
+          <div style={{fontSize:13,fontWeight:700,color:'var(--text)',display:'flex',alignItems:'center',justifyContent:'center',gap:6}}>
+            <CalendarDays size={14} /> Mingguan
+          </div>
+          <div style={{fontSize:11,color:'var(--text-sub)'}}>{weekLabel}</div>
         </div>
         <button
-          style={{width:34,height:34,border:'2px solid #e5e7eb',background:canGoNext?'#fff':'#f3f4f6',borderRadius:8,fontSize:15,fontWeight:'bold',cursor:canGoNext?'pointer':'not-allowed',opacity:canGoNext?1:0.4}}
-          onClick={nextWeek}>→</button>
+          style={{width:32,height:32,border:'1.5px solid var(--border)',background:canGoNext?'var(--bg-card)':'transparent',borderRadius:8,cursor:canGoNext?'pointer':'not-allowed',opacity:canGoNext?1:0.3,display:'flex',alignItems:'center',justifyContent:'center',color:'var(--text)'}}
+          onClick={nextWeek} disabled={!canGoNext}>
+          <ChevronRight size={16} />
+        </button>
       </div>
 
-      {/* SUMMARY CARD — warna seragam */}
-      <div style={{background:'linear-gradient(135deg,#667eea,#764ba2)',color:'#fff',padding:16,borderRadius:14,marginBottom:12,textAlign:'center'}}>
-        <div style={{fontSize:11,opacity:.8,marginBottom:2}}>Pengeluaran Minggu Ini (Semua Dompet)</div>
-        <div style={{fontSize:24,fontWeight:800,marginBottom:8}}>{fRp(totExp)}</div>
+      <div style={{background:'var(--bg-card)',border:'1.5px solid var(--border)',padding:16,borderRadius:16,marginBottom:12,textAlign:'center'}}>
+        <div style={{fontSize:11,color:'var(--text-sub)',marginBottom:2}}>Pengeluaran Minggu Ini</div>
+        <div style={{fontSize:24,fontWeight:800,marginBottom:8,color:'#ef4444'}}>{fRp(totExp)}</div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:6}}>
-          <div style={{background:'rgba(255,255,255,.2)',padding:'7px 8px',borderRadius:8,fontSize:11,display:'flex',flexDirection:'column',gap:2}}>
-            <span>💰 Masuk</span><strong>{fRp(totInc)}</strong>
+          <div style={{background:'var(--bg-section)',border:'1px solid var(--border)',padding:'7px 8px',borderRadius:8,fontSize:11,display:'flex',flexDirection:'column',gap:2}}>
+            <span style={{color:'var(--text-sub)',display:'flex',alignItems:'center',justifyContent:'center',gap:4}}><ArrowDownLeft size={12} color="#22c55e"/> Masuk</span>
+            <strong style={{color:'#22c55e'}}>{fRp(totInc)}</strong>
           </div>
-          <div style={{background:'rgba(255,255,255,.2)',padding:'7px 8px',borderRadius:8,fontSize:11,display:'flex',flexDirection:'column',gap:2}}>
-            <span>🏦 Saldo</span><strong style={{color:saldo>=0?'#fff':'#fca5a5'}}>{fRp(saldo)}</strong>
+          <div style={{background:'var(--bg-section)',border:'1px solid var(--border)',padding:'7px 8px',borderRadius:8,fontSize:11,display:'flex',flexDirection:'column',gap:2}}>
+            <span style={{color:'var(--text-sub)',display:'flex',alignItems:'center',justifyContent:'center',gap:4}}><Wallet size={12} /> Saldo</span>
+            <strong style={{color:saldo>=0?'#22c55e':'#ef4444'}}>{fRp(saldo)}</strong>
           </div>
         </div>
       </div>
 
-      {/* RINCIAN PER DOMPET */}
       {walletStats.length === 0 && (
-        <div style={{textAlign:'center',color:'#9ca3af',fontSize:13,padding:20}}>Belum ada transaksi minggu ini</div>
+        <div style={{textAlign:'center',color:'var(--text-muted)',fontSize:13,padding:20}}>Belum ada transaksi minggu ini</div>
       )}
       {walletStats.map(({ wallet: w, expBySub, totInc: wInc, totExp: wExp, saldo: wSaldo }) => {
         const expEntries = Object.entries(expBySub).sort((a,b)=>b[1]-a[1]);
+        const cleanName = (w.label || '').replace(/^[\uD800-\uDBFF][\uDC00-\uDFFF]|\p{Emoji}\s*/gu, '').trim();
         return (
-          <div key={w.id} style={{border:'2px solid #e5e7eb',borderRadius:12,marginBottom:12,overflow:'hidden'}}>
-            {/* Wallet header */}
-            <div style={{background:'linear-gradient(135deg,#667eea,#764ba2)',color:'#fff',padding:'8px 14px',display:'flex',justifyContent:'space-between',alignItems:'center'}}>
-              <span style={{fontWeight:700,fontSize:13}}>👛 {w.label}</span>
+          <div key={w.id} style={{border:'1px solid var(--border)',borderRadius:14,marginBottom:12,overflow:'hidden',background:'var(--bg-card)'}}>
+            <div style={{background:'var(--bg-section)',borderBottom:'1px solid var(--border)',padding:'10px 14px',display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+              <span style={{fontWeight:700,fontSize:13,color:'var(--text)',display:'flex',alignItems:'center',gap:6}}>
+                <Wallet size={14} /> {cleanName}
+              </span>
               <div style={{fontSize:11,textAlign:'right'}}>
-                <div>Masuk: {fRp(wInc)} · Keluar: {fRp(wExp)}</div>
-                <div style={{color:wSaldo>=0?'#fff':'#fca5a5',fontWeight:700}}>Saldo: {fRp(wSaldo)}</div>
+                <div style={{color:'var(--text-sub)'}}>Masuk: {fRp(wInc)} · Keluar: {fRp(wExp)}</div>
+                <div style={{color:wSaldo>=0?'#22c55e':'#ef4444',fontWeight:700}}>Saldo: {fRp(wSaldo)}</div>
               </div>
             </div>
             <div style={{padding:10}}>
               {expEntries.length === 0 && (
-                <div style={{textAlign:'center',color:'#9ca3af',fontSize:12,padding:8}}>Belum ada pengeluaran</div>
+                <div style={{textAlign:'center',color:'var(--text-muted)',fontSize:12,padding:8}}>Belum ada pengeluaran</div>
               )}
               {expEntries.map(([name, val]) => (
-                <div key={name} style={{display:'flex',justifyContent:'space-between',padding:'6px 4px',borderBottom:'1px solid #f3f4f6',fontSize:12}}>
-                  <span>{name}</span>
+                <div key={name} style={{display:'flex',justifyContent:'space-between',padding:'6px 4px',borderBottom:'1px solid var(--row-border)',fontSize:12}}>
+                  <span style={{color:'var(--text-sub)'}}>{name}</span>
                   <span style={{color:'#ef4444',fontWeight:700}}>{fRp(val)}</span>
                 </div>
               ))}
@@ -329,72 +358,6 @@ function AdminMingguan({ transactions, wallets, allData }) {
     </div>
   );
 }
-
-// ─── ADMIN SALDO RINGKAS ───────────────────────
-function AdminSaldoRingkas({ wallets, allData, prefs }) {
-  const walletSaldo = w => {
-    const txs = (allData[w.id]?.transactions || []);
-    let t = Number(w.initial_balance || 0);
-    txs.forEach(tx => { t += tx.type==='income' ? Number(tx.amount) : -Number(tx.amount); });
-    return t;
-  };
-
-  const tabInCats  = prefs?.tabInCats  || [];
-  const tabOutCats = prefs?.tabOutCats || [];
-  const hasTab = tabInCats.length > 0 || tabOutCats.length > 0;
-
-  const totalTabungan = (() => {
-    if (!hasTab) return 0;
-    let tin=0,tout=0;
-    wallets.forEach(w=>{
-      (allData[w.id]?.transactions||[]).forEach(t=>{
-        const name=(t.sub_category_name||t.category_name||'').toLowerCase().trim();
-        if(tabInCats.some(k=>name===k.toLowerCase().trim())) tin+=Number(t.amount);
-        if(tabOutCats.some(k=>name===k.toLowerCase().trim())) tout+=Number(t.amount);
-      });
-    });
-    return tin-tout;
-  })();
-
-  const totalDompet  = wallets.reduce((s,w) => s+walletSaldo(w), 0);
-  const totalCatatan = totalDompet + (hasTab ? totalTabungan : 0);
-
-  return (
-    <div>
-      {/* Summary card */}
-      <div style={{background:G.teal,color:'#fff',padding:S.xl,borderRadius:R.lg,marginBottom:S.md,textAlign:'center'}}>
-        <div style={{fontSize:11,opacity:.75,marginBottom:4}}>💎 Total Saldo Catatan</div>
-        <div style={{fontSize:26,fontWeight:800,color:totalCatatan>=0?'#fff':'#fca5a5'}}>{fRp(totalCatatan)}</div>
-      </div>
-
-      {/* Per dompet */}
-      <div style={sSection}>
-        <div style={sSecTitle}>📱 Per Dompet</div>
-        {wallets.map(w => {
-          const sd = walletSaldo(w);
-          return (
-            <div key={w.id} style={sRow}>
-              <span>{w.label}</span>
-              <span style={{fontWeight:700,color:sd>=0?'#22c55e':'#ef4444'}}>{fRp(sd)}</span>
-            </div>
-          );
-        })}
-        {hasTab && (
-          <div style={{...sRow, background:'#ecfdf5', borderRadius:R.sm, padding:'7px 10px', margin:'4px 0', border:'1px solid #6ee7b7'}}>
-            <span style={{color:'#065f46',fontWeight:600}}>🏦 Saldo Tabungan</span>
-            <span style={{fontWeight:700,color:totalTabungan>=0?'#059669':'#ef4444'}}>{fRp(totalTabungan)}</span>
-          </div>
-        )}
-        <div style={sTotalRow}>
-          <span>Total</span>
-          <span style={{color:'#0ea5e9'}}>{fRp(totalCatatan)}</span>
-        </div>
-      </div>
-    </div>
-
-  );
-}
-
 
 export default function AdminPage() {
   const { token, user, logout } = useAuth();
@@ -459,26 +422,37 @@ export default function AdminPage() {
   };
 
   return (
-    <div style={{minHeight:'100vh',padding:'12px 12px 20px',background:'var(--bg-page)'}}>
+    <div style={{minHeight:'100vh',padding:'16px 12px 24px',background:'var(--bg-page)'}}>
       <div style={s.container}>
         <div style={s.header}>
           <div>
-            <div style={{fontSize:18,fontWeight:800}}>⚙️ Admin Panel</div>
-            <div style={{fontSize:12,opacity:.8}}>👤 {user?.displayName}</div>
+            <div style={{fontSize:18,fontWeight:800,display:'flex',alignItems:'center',gap:8}}>
+              <ShieldAlert size={20} /> Panel Admin
+            </div>
+            <div style={{fontSize:12,opacity:.85,marginTop:2}}>
+              {user?.displayName}
+            </div>
           </div>
           <div style={{display:'flex',gap:8}}>
-            <button style={s.btn2} onClick={()=>navigate('/')}>← App</button>
-            <button style={s.btn2} onClick={()=>{logout();navigate('/login');}}>Keluar</button>
+            <button style={s.btn2} onClick={()=>navigate('/')}>
+              <ArrowLeft size={14} /> Ke Aplikasi
+            </button>
+            <button style={s.btn2} onClick={()=>{logout();navigate('/login');}}>
+              <LogOut size={14} /> Keluar
+            </button>
           </div>
         </div>
 
         {error && <div style={s.err}>{error}</div>}
 
         {/* TABS */}
-        <div style={{display:'flex',borderBottom:'2px solid #e9ecef'}}>
-          {[['users','👥 Users'],['add','➕ Tambah User']].map(([id,label])=>(
+        <div style={{display:'flex',borderBottom:'1.5px solid var(--border)'}}>
+          {[
+            {id:'users', label:'Kelola Pengguna', icon:Users},
+            {id:'add', label:'Tambah Pengguna', icon:UserPlus}
+          ].map(({id, label, icon:Icon})=>(
             <button key={id} style={{...s.tabBtn,...(tab===id?s.tabBtnActive:{})}} onClick={()=>setTab(id)}>
-              {label}
+              <Icon size={16} /> {label}
             </button>
           ))}
         </div>
@@ -491,18 +465,24 @@ export default function AdminPage() {
                 <div key={u.id} style={s.userCard}>
                   <div style={{flex:1}}>
                     <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:4}}>
-                      <span style={{fontWeight:700,fontSize:15}}>{u.display_name}</span>
+                      <span style={{fontWeight:700,fontSize:15,color:'var(--text)'}}>{u.display_name}</span>
                       {u.is_admin && <span style={s.adminBadge}>ADMIN</span>}
                     </div>
-                    <div style={{fontSize:12,color:'#6b7280'}}>@{u.username}</div>
-                    <div style={{fontSize:12,color:'#9ca3af',marginTop:2}}>
+                    <div style={{fontSize:12,color:'var(--text-sub)'}}>@{u.username}</div>
+                    <div style={{fontSize:11,color:'var(--text-muted)',marginTop:3}}>
                       {u.wallet_count} dompet · {u.tx_count} transaksi · Bergabung {new Date(u.created_at).toLocaleDateString('id-ID')}
                     </div>
                   </div>
                   <div style={{display:'flex',gap:6,flexWrap:'wrap',justifyContent:'flex-end'}}>
-                    <button style={s.btnView} onClick={()=>viewUserData(u)}>📊 Data</button>
-                    <button style={s.btnEdit} onClick={()=>setEditUser({...u,password:''})}>✏️</button>
-                    <button style={s.btnDel}  onClick={()=>deleteUser(u.id)} disabled={u.id===user?.id}>🗑️</button>
+                    <button style={s.btnView} onClick={()=>viewUserData(u)} title="Lihat Data">
+                      <BarChart2 size={14} /> Data
+                    </button>
+                    <button style={s.btnEdit} onClick={()=>setEditUser({...u,password:''})} title="Edit User">
+                      <Edit3 size={13} />
+                    </button>
+                    <button style={s.btnDel} onClick={()=>deleteUser(u.id)} disabled={u.id===user?.id} title="Hapus User">
+                      <Trash2 size={13} />
+                    </button>
                   </div>
                 </div>
               ))}
@@ -512,7 +492,9 @@ export default function AdminPage() {
           {/* TAMBAH USER */}
           {tab==='add' && (
             <div style={s.formCard}>
-              <h3 style={{marginBottom:14,fontSize:15}}>➕ Tambah User Baru</h3>
+              <h3 style={{marginBottom:14,fontSize:15,fontWeight:800,color:'var(--text)',display:'flex',alignItems:'center',gap:6}}>
+                <UserPlus size={16} /> Tambah User Baru
+              </h3>
               {[
                 ['display_name','Nama Lengkap','text','contoh: Budi Santoso'],
                 ['username','Username','text','contoh: budi (huruf kecil)'],
@@ -526,11 +508,12 @@ export default function AdminPage() {
               ))}
               <div style={{...s.fg,display:'flex',alignItems:'center',gap:10}}>
                 <input type="checkbox" id="isAdminCheck" checked={form.is_admin}
-                  onChange={e=>setForm({...form,is_admin:e.target.checked})}/>
-                <label htmlFor="isAdminCheck" style={{fontSize:14,fontWeight:600}}>Jadikan Admin</label>
+                  onChange={e=>setForm({...form,is_admin:e.target.checked})}
+                  style={{width:16,height:16,cursor:'pointer'}}/>
+                <label htmlFor="isAdminCheck" style={{fontSize:13,fontWeight:600,color:'var(--text)',cursor:'pointer'}}>Hak Akses Admin</label>
               </div>
               <button style={s.btnPrimary} onClick={addUser} disabled={loading}>
-                {loading ? '⏳ Menyimpan...' : '💾 Buat User'}
+                {loading ? 'Menyimpan...' : 'Buat User'}
               </button>
             </div>
           )}
@@ -541,42 +524,51 @@ export default function AdminPage() {
       {editUser && (
         <div style={s.overlay} onClick={()=>setEditUser(null)}>
           <div style={s.modal} onClick={e=>e.stopPropagation()}>
-            <div style={{display:'flex',justifyContent:'space-between',marginBottom:14}}>
-              <span style={{fontWeight:700}}>✏️ Edit: {editUser.display_name}</span>
-              <button style={{background:'none',border:'none',fontSize:22,color:'#9ca3af'}} onClick={()=>setEditUser(null)}>×</button>
+            <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:14}}>
+              <span style={{fontWeight:700,fontSize:14,color:'var(--text)',display:'flex',alignItems:'center',gap:6}}>
+                <Edit3 size={15} /> Edit: {editUser.display_name}
+              </span>
+              <button style={{background:'none',border:'none',color:'var(--text-muted)',cursor:'pointer'}} onClick={()=>setEditUser(null)}>
+                <X size={18} />
+              </button>
             </div>
             <div style={s.fg}>
               <label style={s.label}>Nama Lengkap</label>
               <input style={s.input} value={editUser.display_name} onChange={e=>setEditUser({...editUser,display_name:e.target.value})}/>
             </div>
             <div style={s.fg}>
-              <label style={s.label}>Password Baru <span style={{color:'#9ca3af',fontWeight:400}}>(kosongkan jika tidak diganti)</span></label>
+              <label style={s.label}>Password Baru <span style={{color:'var(--text-muted)',fontWeight:400}}>(kosongkan jika tidak diganti)</span></label>
               <input style={s.input} type="password" placeholder="Password baru..." value={editUser.password} onChange={e=>setEditUser({...editUser,password:e.target.value})}/>
             </div>
             <div style={{...s.fg,display:'flex',alignItems:'center',gap:10}}>
               <input type="checkbox" id="editAdminCheck" checked={editUser.is_admin}
-                onChange={e=>setEditUser({...editUser,is_admin:e.target.checked})}/>
-              <label htmlFor="editAdminCheck" style={{fontSize:14,fontWeight:600}}>Admin</label>
+                onChange={e=>setEditUser({...editUser,is_admin:e.target.checked})}
+                style={{width:16,height:16,cursor:'pointer'}}/>
+              <label htmlFor="editAdminCheck" style={{fontSize:13,fontWeight:600,color:'var(--text)',cursor:'pointer'}}>Hak Akses Admin</label>
             </div>
             <button style={s.btnPrimary} onClick={updateUser} disabled={loading}>
-              {loading ? '⏳' : '💾 Simpan Perubahan'}
+              {loading ? 'Menyimpan...' : 'Simpan Perubahan'}
             </button>
           </div>
         </div>
       )}
 
-      {/* VIEW USER DATA MODAL — tampilan dashboard bulanan */}
+      {/* VIEW USER DATA MODAL */}
       {viewUser && (
         <div style={s.overlay} onClick={()=>{setViewUser(null);setViewData(null);}}>
           <div style={{...s.modal,maxHeight:'90vh',overflowY:'auto'}} onClick={e=>e.stopPropagation()}>
             <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:14}}>
               <div>
-                <span style={{fontWeight:700,fontSize:15}}>📊 {viewUser.display_name}</span>
-                <div style={{fontSize:11,color:'#9ca3af',marginTop:2}}>Dashboard Bulanan</div>
+                <span style={{fontWeight:800,fontSize:15,color:'var(--text)',display:'flex',alignItems:'center',gap:6}}>
+                  <BarChart2 size={16} /> {viewUser.display_name}
+                </span>
+                <div style={{fontSize:11,color:'var(--text-sub)',marginTop:2}}>Laporan Keuangan User</div>
               </div>
-              <button style={{background:'none',border:'none',fontSize:22,color:'#9ca3af'}} onClick={()=>{setViewUser(null);setViewData(null);}}>×</button>
+              <button style={{background:'none',border:'none',color:'var(--text-muted)',cursor:'pointer'}} onClick={()=>{setViewUser(null);setViewData(null);}}>
+                <X size={18} />
+              </button>
             </div>
-            {!viewData && <div style={{textAlign:'center',color:'#9ca3af',padding:40}}>⏳ Memuat data...</div>}
+            {!viewData && <div style={{textAlign:'center',color:'var(--text-muted)',padding:40}}>Memuat data...</div>}
             {viewData && <AdminDashboardNav transactions={viewData.transactions} wallets={viewData.wallets} allData={viewData.allData||{}} realBalanceItems={viewData.realBalance||[]} prefs={viewData.prefs||{tabInCats:[],tabOutCats:[]}}/>}
           </div>
         </div>
@@ -586,24 +578,22 @@ export default function AdminPage() {
 }
 
 const s = {
-  container:   {maxWidth:680,margin:'0 auto',background:'var(--bg-app)',borderRadius:20,boxShadow:'var(--shadow-app)',overflow:'hidden'},
-  header:      {background:'linear-gradient(135deg,#764ba2,#667eea)',color:'#fff',padding:'14px 20px',display:'flex',justifyContent:'space-between',alignItems:'center'},
-  btn2:        {background:'rgba(255,255,255,.15)',border:'1px solid rgba(255,255,255,.25)',color:'#fff',padding:'6px 12px',borderRadius:8,fontSize:12,fontWeight:600,cursor:'pointer'},
-  tabBtn:      {flex:1,padding:'11px 8px',border:'none',borderBottom:'3px solid transparent',background:'var(--nav-bg)',fontSize:13,fontWeight:700,color:'var(--text-muted)',cursor:'pointer'},
-  tabBtnActive:{color:'#667eea',borderBottomColor:'#667eea'},
-  userCard:    {display:'flex',justifyContent:'space-between',alignItems:'center',padding:'14px 16px',border:'2px solid var(--border)',borderRadius:12,marginBottom:10,gap:12,background:'var(--bg-card)'},
-  adminBadge:  {background:'#fef3c7',color:'#92400e',fontSize:10,fontWeight:700,padding:'2px 7px',borderRadius:20},
-  btnView:     {background:'#667eea',color:'#fff',border:'none',padding:'5px 10px',borderRadius:6,fontSize:12},
-  btnEdit:     {background:'#0ea5e9',color:'#fff',border:'none',padding:'5px 10px',borderRadius:6,fontSize:12},
-  btnDel:      {background:'#ef4444',color:'#fff',border:'none',padding:'5px 10px',borderRadius:6,fontSize:12},
-  formCard:    {background:'#f8f9fa',padding:18,borderRadius:14},
+  container:   {maxWidth:680,margin:'0 auto',background:'var(--bg-app)',borderRadius:20,boxShadow:'var(--shadow-app)',overflow:'hidden',border:'1px solid var(--border)'},
+  header:      {background:'var(--bg-section)',color:'var(--text)',padding:'16px 20px',display:'flex',justifyContent:'space-between',alignItems:'center',borderBottom:'1px solid var(--border)'},
+  btn2:        {background:'var(--bg-card)',border:'1px solid var(--border)',color:'var(--text)',padding:'7px 12px',borderRadius:10,fontSize:12,fontWeight:600,cursor:'pointer',display:'flex',alignItems:'center',gap:4},
+  tabBtn:      {flex:1,padding:'12px 8px',border:'none',borderBottom:'3px solid transparent',background:'var(--nav-bg)',fontSize:13,fontWeight:700,color:'var(--text-muted)',cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',gap:6},
+  tabBtnActive:{color:'var(--text)',borderBottomColor:'var(--primary)'},
+  userCard:    {display:'flex',justifyContent:'space-between',alignItems:'center',padding:'14px 16px',border:'1.5px solid var(--border)',borderRadius:14,marginBottom:10,gap:12,background:'var(--bg-card)'},
+  adminBadge:  {background:'rgba(245,158,11,0.15)',color:'#d97706',fontSize:10,fontWeight:800,padding:'2px 8px',borderRadius:20,border:'1px solid rgba(245,158,11,0.3)'},
+  btnView:     {background:'var(--primary)',color:'#111',border:'none',padding:'6px 12px',borderRadius:8,fontSize:12,fontWeight:700,cursor:'pointer',display:'flex',alignItems:'center',gap:4},
+  btnEdit:     {background:'var(--bg-section)',color:'var(--text)',border:'1px solid var(--border)',padding:'6px 10px',borderRadius:8,fontSize:12,cursor:'pointer',display:'flex',alignItems:'center'},
+  btnDel:      {background:'#fee2e2',color:'#dc2626',border:'none',padding:'6px 10px',borderRadius:8,fontSize:12,cursor:'pointer',display:'flex',alignItems:'center'},
+  formCard:    {background:'var(--bg-section)',padding:18,borderRadius:16,border:'1px solid var(--border)'},
   fg:          {marginBottom:13},
-  label:       {display:'block',marginBottom:5,fontWeight:600,fontSize:12,color:'#374151'},
-  input:       {width:'100%',padding:'10px 12px',border:'2px solid #e5e7eb',borderRadius:9,fontSize:14,background:'#fff',outline:'none'},
-  btnPrimary:  {background:'linear-gradient(135deg,#667eea,#764ba2)',color:'#fff',width:'100%',padding:13,fontSize:14,fontWeight:700,border:'none',borderRadius:8},
-  err:         {background:'#fee2e2',color:'#991b1b',padding:'9px 16px',fontSize:13},
-  overlay:     {position:'fixed',top:0,left:0,width:'100%',height:'100%',background:'rgba(0,0,0,.45)',zIndex:3000,display:'flex',alignItems:'flex-end',justifyContent:'center'},
-  modal:       {background:'#fff',padding:20,borderRadius:'18px 18px 0 0',width:'100%',maxWidth:700},
+  label:       {display:'block',marginBottom:5,fontWeight:600,fontSize:12,color:'var(--text-sub)'},
+  input:       {width:'100%',padding:'11px 13px',border:'1.5px solid var(--border)',borderRadius:12,fontSize:14,background:'var(--bg-card)',color:'var(--text)',outline:'none',boxSizing:'border-box'},
+  btnPrimary:  {background:'var(--primary)',color:'#111',width:'100%',padding:13,fontSize:14,fontWeight:800,border:'none',borderRadius:12,cursor:'pointer'},
+  err:         {background:'#fee2e2',color:'#991b1b',padding:'10px 16px',fontSize:13,borderBottom:'1px solid #fca5a5'},
+  overlay:     {position:'fixed',top:0,left:0,width:'100%',height:'100%',background:'rgba(0,0,0,.5)',zIndex:3000,display:'flex',alignItems:'flex-end',justifyContent:'center',padding:16},
+  modal:       {background:'var(--bg-app)',padding:20,borderRadius:20,width:'100%',maxWidth:700,border:'1px solid var(--border)',color:'var(--text)'},
 };
-
-

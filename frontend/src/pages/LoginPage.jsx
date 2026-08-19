@@ -4,6 +4,18 @@ import { useAuth }  from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { apiFetch } from '../api';
 import { G, R, S, T, C } from '../theme';
+import { 
+  Wallet, 
+  Sun, 
+  Moon, 
+  User, 
+  Eye, 
+  EyeOff, 
+  Delete, 
+  Lock, 
+  KeyRound, 
+  LogIn 
+} from 'lucide-react';
 
 export default function LoginPage() {
   const [username, setUsername] = useState('');
@@ -98,13 +110,15 @@ export default function LoginPage() {
     <div style={st.page}>
       {/* Dark mode toggle */}
       <button style={st.themeBtn} onClick={toggle} title={dark ? 'Mode Terang' : 'Mode Gelap'}>
-        {dark ? '☀️' : '🌙'}
+        {dark ? <Sun size={18} /> : <Moon size={18} />}
       </button>
 
       <div style={st.card}>
         {/* Logo area */}
         <div style={st.logoArea}>
-          <div style={st.logoIcon}>💰</div>
+          <div style={st.logoIcon}>
+            <Wallet size={32} color="#111" />
+          </div>
           <h1 style={st.title}>Catatan Keuangan</h1>
           <p style={st.subtitle}>
             {isPinMode ? 'Masuk cepat dengan PIN Anda' : 'Masuk untuk melanjutkan'}
@@ -117,7 +131,9 @@ export default function LoginPage() {
           // MODE A: PIN PAD
           <div style={{ textAlign: 'center', width: '100%' }}>
             <div style={st.avatarArea}>
-              <div style={st.avatar}>👤</div>
+              <div style={st.avatar}>
+                <User size={30} color="var(--text)" />
+              </div>
               <div style={st.avatarName}>{cachedUser}</div>
             </div>
 
@@ -161,7 +177,7 @@ export default function LoginPage() {
                   onClick={handleBackspace}
                   disabled={loading}
                 >
-                  ⌫
+                  <Delete size={20} />
                 </button>
               </div>
             </div>
@@ -172,7 +188,7 @@ export default function LoginPage() {
           </div>
         ) : (
           // MODE B: USERNAME + PASSWORD
-          <>
+          <div style={{ width: '100%' }}>
             <div style={st.fg}>
               <label style={st.label}>Username</label>
               <input style={st.input} type="text" placeholder="Masukkan username"
@@ -190,21 +206,21 @@ export default function LoginPage() {
                   onKeyDown={e => e.key==='Enter' && doLogin()}
                   autoComplete="current-password"/>
                 <button style={st.eyeBtn} type="button" onClick={() => setShowPass(!showPass)}>
-                  {showPass ? '🙈' : '👁️'}
+                  {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
             </div>
 
             <button style={{...st.submitBtn, opacity: loading?0.7:1}} onClick={doLogin} disabled={loading}>
-              {loading ? '⏳ Masuk...' : '🔐 Masuk'}
+              {loading ? 'Memverifikasi...' : 'Masuk'}
             </button>
             
             {cachedUser && localStorage.getItem('hasPinSet') === 'true' && (
               <button style={st.switchBtn} onClick={() => setIsPinMode(true)}>
-                Masuk dengan PIN 👤
+                Masuk dengan PIN Cepat
               </button>
             )}
-          </>
+          </div>
         )}
       </div>
     </div>
@@ -213,20 +229,20 @@ export default function LoginPage() {
 
 const st = {
   page:      { display:'flex', alignItems:'center', justifyContent:'center', minHeight:'100vh', padding:S.lg, background:'var(--bg-page)', position:'relative' },
-  themeBtn:  { position:'absolute', top:S.xl, right:S.xl, background:'rgba(255,255,255,.15)', border:'1px solid rgba(255,255,255,.3)', color:'#fff', width:38, height:38, borderRadius:R.md, fontSize:18, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' },
+  themeBtn:  { position:'absolute', top:S.xl, right:S.xl, background:'rgba(255,255,255,.15)', border:'1px solid rgba(255,255,255,.3)', color:'#fff', width:38, height:38, borderRadius:R.md, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' },
   card:      { background:'var(--bg-app)', borderRadius:R.xxl, padding:`${S.xxl}px ${S.xl}px`, width:'100%', maxWidth:380, boxShadow:'var(--shadow-app)', display: 'flex', flexDirection: 'column', alignItems: 'center' },
   logoArea:  { textAlign:'center', marginBottom:S.xl },
-  logoIcon:  { fontSize:48, marginBottom:S.sm },
+  logoIcon:  { width: 56, height: 56, borderRadius: 16, background: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 12px', boxShadow: '0 8px 20px rgba(255,210,51,0.25)' },
   title:     { fontSize:22, fontWeight:800, color:'var(--text)', letterSpacing:-.5 },
   subtitle:  { fontSize:13, color:'var(--text-muted)', marginTop:4 },
   err:       { background:'#fee2e2', color:'#991b1b', padding:`${S.sm}px ${S.md}px`, borderRadius:R.md, fontSize:13, marginBottom:S.md, width: '100%', textAlign: 'center' },
   fg:        { marginBottom:S.md, width: '100%' },
   label:     { display:'block', marginBottom:5, fontWeight:600, fontSize:12, color:'var(--text-sub)' },
-  input:     { width:'100%', padding:`${S.md}px ${S.lg}px`, border:'2px solid var(--border)', borderRadius:R.md, fontSize:14, background:'var(--bg-input)', color:'var(--text)', outline:'none', transition:'border-color .2s' },
-  eyeBtn:    { position:'absolute', right:12, top:'50%', transform:'translateY(-50%)', background:'none', border:'none', fontSize:18, cursor:'pointer', color:'var(--text-muted)' },
+  input:     { width:'100%', padding:`${S.md}px ${S.lg}px`, border:'1.5px solid var(--border)', borderRadius:R.md, fontSize:14, background:'var(--bg-input)', color:'var(--text)', outline:'none', transition:'border-color .2s' },
+  eyeBtn:    { position:'absolute', right:12, top:'50%', transform:'translateY(-50%)', background:'none', border:'none', cursor:'pointer', color:'var(--text-muted)', display:'flex', alignItems:'center' },
   submitBtn: { width:'100%', padding:`${S.md}px`, marginTop:S.sm, border:'none', borderRadius:R.md, background:G.primary, color:'#111', fontSize:15, fontWeight:700, cursor:'pointer' },
   avatarArea: { display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: 12 },
-  avatar:    { width: 64, height: 64, borderRadius: '50%', background: 'var(--bg-section)', border: '2px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 32, marginBottom: 8 },
+  avatar:    { width: 64, height: 64, borderRadius: '50%', background: 'var(--bg-section)', border: '1.5px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
   avatarName: { fontWeight: 700, fontSize: 16, color: 'var(--text)', textTransform: 'capitalize' },
   switchBtn: { border: 'none', background: 'none', color: 'var(--primary)', fontSize: 13, fontWeight: 600, marginTop: 20, cursor: 'pointer' }
 };

@@ -1,25 +1,44 @@
 import React, { useState, useRef } from 'react';
 import { apiFetch } from '../api';
+import {
+  Settings as SettingsIcon,
+  GripVertical,
+  Eye,
+  EyeOff,
+  ShieldCheck,
+  ShieldAlert,
+  KeyRound,
+  Check,
+  ArrowDownLeft,
+  ArrowUpRight,
+  BarChart3,
+  Calendar,
+  CalendarDays,
+  Wallet,
+  Landmark,
+  PlusCircle,
+  Zap,
+  History,
+  Tag,
+  Lock,
+  Trash2,
+  X
+} from 'lucide-react';
 
-const MENU_LABELS = {
-  dashboard:'📊 Tahunan', mingguan:'📆 Mingguan', real:'💎 Saldo Real', tabungan:'🏦 Tabungan',
-  bulanan:'📅 Bulanan',   tambah:'➕ Tambah',      riwayat:'📋 Riwayat',
-  kategori:'🏷️ Kategori', dompet:'👛 Dompet',      settings:'⚙️ Settings',
+const MENU_DEFS = {
+  dashboard: { label: 'Tahunan', icon: BarChart3 },
+  mingguan:  { label: 'Mingguan', icon: CalendarDays },
+  real:      { label: 'Saldo Real', icon: Wallet },
+  tabungan:  { label: 'Tabungan', icon: Landmark },
+  bulanan:   { label: 'Bulanan', icon: Calendar },
+  tambah:    { label: 'Tambah', icon: PlusCircle },
+  cepat:     { label: 'Transaksi Cepat', icon: Zap },
+  riwayat:   { label: 'Riwayat', icon: History },
+  kategori:  { label: 'Kategori', icon: Tag },
+  dompet:    { label: 'Dompet', icon: Wallet },
+  settings:  { label: 'Pengaturan', icon: SettingsIcon },
 };
 const NON_HIDEABLE = ['tambah','settings'];
-
-const ICON_BOX_CLASSES = {
-  dashboard: 'icon-box-purple',
-  mingguan: 'icon-box-blue',
-  real: 'icon-box-green',
-  tabungan: 'icon-box-yellow',
-  bulanan: 'icon-box-purple',
-  tambah: 'icon-box-yellow',
-  riwayat: 'icon-box-blue',
-  kategori: 'icon-box-purple',
-  dompet: 'icon-box-green',
-  settings: 'icon-box-blue'
-};
 
 export default function Settings({ token, allCategories, prefs, onPrefsChange }) {
   const [saving,  setSaving]  = useState(false);
@@ -79,7 +98,7 @@ export default function Settings({ token, allCategories, prefs, onPrefsChange })
       localStorage.setItem('hasPinSet', 'true');
       setHasPinSet(true);
       setShowPinModal(false);
-      setMsg('✅ PIN Login berhasil disimpan!');
+      setMsg('PIN Login berhasil disimpan!');
       setTimeout(() => setMsg(''), 3000);
     } catch(e) {
       setModalErr(e.message || 'Gagal menyimpan PIN');
@@ -100,10 +119,10 @@ export default function Settings({ token, allCategories, prefs, onPrefsChange })
       }, token);
       localStorage.setItem('hasPinSet', 'false');
       setHasPinSet(false);
-      setMsg('✅ PIN Login berhasil dihapus!');
+      setMsg('PIN Login berhasil dihapus!');
       setTimeout(() => setMsg(''), 3000);
     } catch(e) {
-      setMsg('❌ Gagal menghapus PIN: ' + e.message);
+      setMsg('Gagal menghapus PIN: ' + e.message);
     } finally {
       setSaving(false);
     }
@@ -119,9 +138,9 @@ export default function Settings({ token, allCategories, prefs, onPrefsChange })
     try {
       await apiFetch('/preferences', { method:'PUT', body: JSON.stringify(updated) }, token);
       onPrefsChange(updated);
-      setMsg('✅ Tersimpan!');
+      setMsg('Pengaturan tersimpan!');
       setTimeout(() => setMsg(''), 2000);
-    } catch(e) { setMsg('❌ ' + e.message); }
+    } catch(e) { setMsg('Gagal: ' + e.message); }
     finally { setSaving(false); }
   };
 
@@ -157,39 +176,41 @@ export default function Settings({ token, allCategories, prefs, onPrefsChange })
     });
   };
 
-  // Kelompokkan kategori per dompet (dari allCategories yang sudah include wallet_id info)
-  // allCategories berisi { id, name, type, wallet_id } — kita group by type
   const incCats = allCategories.filter(c => c.type==='income');
   const expCats = allCategories.filter(c => c.type==='expense');
-  // Deduplicate by name
   const uniqueInc = [...new Map(incCats.map(c=>[c.name,c])).values()];
   const uniqueExp = [...new Map(expCats.map(c=>[c.name,c])).values()];
 
   return (
     <div>
-      <h3 style={{marginBottom:4,fontSize:15}}>⚙️ Pengaturan</h3>
-      <p style={{fontSize:12,color:'#9ca3af',marginBottom:14}}>Kustomisasi tampilan dan perilaku app</p>
+      <h3 style={{marginBottom:4,fontSize:16,fontWeight:800,color:'var(--text)',display:'flex',alignItems:'center',gap:8}}>
+        <SettingsIcon size={18} /> Pengaturan
+      </h3>
+      <p style={{fontSize:12,color:'var(--text-sub)',marginBottom:16}}>Kustomisasi tampilan dan keamanan aplikasi</p>
 
       {msg && (
-        <div style={{padding:'8px 12px',borderRadius:8,marginBottom:12,fontSize:13,
-          background:msg.startsWith('✅')?'#dcfce7':'#fee2e2',
-          color:msg.startsWith('✅')?'#166534':'#991b1b'}}>
-          {msg} {saving && '⏳'}
+        <div style={{padding:'10px 14px',borderRadius:12,marginBottom:14,fontSize:13,
+          background:msg.includes('berhasil') || msg.includes('tersimpan') ? 'rgba(34,197,94,0.12)' : '#fee2e2',
+          color:msg.includes('berhasil') || msg.includes('tersimpan') ? '#166534' : '#991b1b',
+          border:'1px solid var(--border)'}}>
+          {msg}
         </div>
       )}
 
       {/* URUTAN MENU */}
       <div style={s.section}>
-        <div style={s.secTitle}>📋 Urutan & Visibilitas Menu</div>
-        <div style={{fontSize:12,color:'#9ca3af',marginBottom:10}}>⠿ Drag untuk ubah urutan · Klik untuk sembunyikan</div>
+        <div style={s.secTitle}>
+          <GripVertical size={16} /> Urutan & Visibilitas Menu
+        </div>
+        <div style={{fontSize:12,color:'var(--text-sub)',marginBottom:12}}>
+          Tarik untuk mengatur posisi menu bar bawah
+        </div>
         {menuOrder.map((id, i) => {
           const isHidden   = hiddenSections.includes(id);
           const isDragging = dragIdx === i;
           
-          const labelWithEmoji = MENU_LABELS[id] || id;
-          const emoji = labelWithEmoji.match(/[\uD800-\uDBFF][\uDC00-\uDFFF]|\p{Emoji}/gu)?.[0] || '⚙️';
-          const labelText = labelWithEmoji.replace(emoji, '').trim();
-          const iconClass = ICON_BOX_CLASSES[id] || 'icon-box-blue';
+          const menuDef = MENU_DEFS[id] || { label: id, icon: SettingsIcon };
+          const IconComponent = menuDef.icon;
           
           return (
             <div key={id}
@@ -204,24 +225,27 @@ export default function Settings({ token, allCategories, prefs, onPrefsChange })
                 borderLeft: isDragging ? '4px solid var(--primary)' : '1px solid var(--border)',
                 cursor: 'grab'
               }}>
-              <div style={{ display: 'flex', alignItems: 'center', flex: 1 }}>
-                <span style={{marginRight:12,color:'#9ca3af',fontSize:18}}>⠿</span>
-                <div className={`icon-box ${iconClass}`}>
-                  {emoji}
+              <div style={{ display: 'flex', alignItems: 'center', flex: 1, gap: 12 }}>
+                <span style={{color:'var(--text-muted)',display:'flex',alignItems:'center'}}>
+                  <GripVertical size={16} />
+                </span>
+                <div style={{width: 36, height: 36, borderRadius: 10, background: 'var(--bg-section)', border: '1px solid var(--border)', display:'flex', alignItems:'center', justifyContent:'center'}}>
+                  <IconComponent size={18} />
                 </div>
                 <span style={{fontSize:13,fontWeight:700,color:isHidden?'var(--text-muted)':'var(--text)'}}>
-                  {labelText}
+                  {menuDef.label}
                 </span>
               </div>
               {NON_HIDEABLE.includes(id) ? (
-                <span style={{fontSize:10,color:'var(--text-sub)',padding:'4px 8px',background:'var(--bg-input)',borderRadius:12,fontWeight:600}}>wajib</span>
+                <span style={{fontSize:10,color:'var(--text-sub)',padding:'4px 8px',background:'var(--bg-input)',borderRadius:12,fontWeight:600}}>Wajib</span>
               ) : (
                 <button style={{
                   background:isHidden?'var(--bg-input)':'var(--primary)',
                   color:isHidden?'var(--text-sub)':'#111',
-                  border:'none',borderRadius:12,padding:'6px 12px',cursor:'pointer',fontSize:11,fontWeight:700
+                  border:'none',borderRadius:12,padding:'6px 12px',cursor:'pointer',fontSize:11,fontWeight:700,
+                  display:'flex',alignItems:'center',gap:4
                 }} onClick={()=>toggleHidden(id)}>
-                  {isHidden ? '🙈 Sembunyi' : '👁️ Tampil'}
+                  {isHidden ? <><EyeOff size={13} /> Sembunyi</> : <><Eye size={13} /> Tampil</>}
                 </button>
               )}
             </div>
@@ -231,15 +255,16 @@ export default function Settings({ token, allCategories, prefs, onPrefsChange })
 
       {/* KATEGORI TABUNGAN */}
       <div style={s.section}>
-        <div style={s.secTitle}>🏦 Kategori Tabungan</div>
-        <div style={{fontSize:12,color:'#9ca3af',marginBottom:14}}>
-          Pilih kategori yang dihitung sebagai uang masuk/keluar tabungan.
-          Bisa pilih lebih dari satu.
+        <div style={s.secTitle}>
+          <Landmark size={16} /> Kategori Tabungan
+        </div>
+        <div style={{fontSize:12,color:'var(--text-sub)',marginBottom:14}}>
+          Pilih kategori yang dihitung sebagai transaksi masuk/keluar tabungan.
         </div>
 
         {allCategories.length === 0 && (
-          <div style={{textAlign:'center',color:'#9ca3af',fontSize:13,padding:16,background:'#f9fafb',borderRadius:8}}>
-            Belum ada kategori. Tambahkan di menu 🏷️ Kategori dulu.
+          <div style={{textAlign:'center',color:'var(--text-muted)',fontSize:13,padding:16,background:'var(--bg-card)',borderRadius:12}}>
+            Belum ada kategori. Tambahkan di menu Kategori dulu.
           </div>
         )}
 
@@ -247,8 +272,8 @@ export default function Settings({ token, allCategories, prefs, onPrefsChange })
         {(uniqueInc.length > 0 || uniqueExp.length > 0) && (
           <>
             <div style={s.tabLabel}>
-              📥 Tabungan Masuk
-              <span style={{fontSize:11,fontWeight:400,color:'#6b7280',marginLeft:8}}>
+              <ArrowDownLeft size={14} color="#22c55e" /> Tabungan Masuk
+              <span style={{fontSize:11,fontWeight:400,color:'var(--text-sub)',marginLeft:8}}>
                 ({tabInCats.length} dipilih)
               </span>
             </div>
@@ -257,23 +282,20 @@ export default function Settings({ token, allCategories, prefs, onPrefsChange })
                 const selected = tabInCats.includes(cat.name);
                 return (
                   <button key={`in-${cat.name}`}
-                    style={{...s.catChip, background:selected?'#22c55e':'#f3f4f6', color:selected?'#fff':'#374151',
-                      border:`2px solid ${selected?'#16a34a':'#e5e7eb'}`}}
+                    style={{...s.catChip, background:selected?'rgba(34,197,94,0.15)':'var(--bg-card)', color:selected?'#15803d':'var(--text)',
+                      border:`1.5px solid ${selected?'#22c55e':'var(--border)'}`}}
                     onClick={() => toggleTabCat(cat.name,'tabInCats')}>
-                    {selected && <span style={{marginRight:4}}>✓</span>}
+                    {selected && <Check size={13} style={{marginRight:4}} />}
                     {cat.name}
-                    <span style={{fontSize:10,opacity:.7,marginLeft:4}}>
-                      {cat.type==='income'?'💰':'💸'}
-                    </span>
                   </button>
                 );
               })}
             </div>
 
             {/* TABUNGAN KELUAR */}
-            <div style={{...s.tabLabel,marginTop:14}}>
-              📤 Tabungan Keluar
-              <span style={{fontSize:11,fontWeight:400,color:'#6b7280',marginLeft:8}}>
+            <div style={{...s.tabLabel,marginTop:16}}>
+              <ArrowUpRight size={14} color="#ef4444" /> Tabungan Keluar
+              <span style={{fontSize:11,fontWeight:400,color:'var(--text-sub)',marginLeft:8}}>
                 ({tabOutCats.length} dipilih)
               </span>
             </div>
@@ -282,73 +304,57 @@ export default function Settings({ token, allCategories, prefs, onPrefsChange })
                 const selected = tabOutCats.includes(cat.name);
                 return (
                   <button key={`out-${cat.name}`}
-                    style={{...s.catChip, background:selected?'#ef4444':'#f3f4f6', color:selected?'#fff':'#374151',
-                      border:`2px solid ${selected?'#dc2626':'#e5e7eb'}`}}
+                    style={{...s.catChip, background:selected?'rgba(239,68,68,0.15)':'var(--bg-card)', color:selected?'#b91c1c':'var(--text)',
+                      border:`1.5px solid ${selected?'#ef4444':'var(--border)'}`}}
                     onClick={() => toggleTabCat(cat.name,'tabOutCats')}>
-                    {selected && <span style={{marginRight:4}}>✓</span>}
+                    {selected && <Check size={13} style={{marginRight:4}} />}
                     {cat.name}
-                    <span style={{fontSize:10,opacity:.7,marginLeft:4}}>
-                      {cat.type==='income'?'💰':'💸'}
-                    </span>
                   </button>
                 );
               })}
             </div>
-
-            {/* SUMMARY */}
-            {(tabInCats.length > 0 || tabOutCats.length > 0) && (
-              <div style={{marginTop:14,padding:'10px 14px',background:'#f0fdf4',borderRadius:10,fontSize:12}}>
-                {tabInCats.length > 0 && (
-                  <div style={{marginBottom:4}}>
-                    <span style={{color:'#166534',fontWeight:700}}>📥 Masuk: </span>
-                    {tabInCats.join(', ')}
-                  </div>
-                )}
-                {tabOutCats.length > 0 && (
-                  <div>
-                    <span style={{color:'#991b1b',fontWeight:700}}>📤 Keluar: </span>
-                    {tabOutCats.join(', ')}
-                  </div>
-                )}
-              </div>
-            )}
           </>
         )}
       </div>
 
       {/* KEAMANAN / PIN LOGIN */}
       <div style={s.section}>
-        <div style={s.secTitle}>🔒 Keamanan & PIN Login</div>
-        <div style={{fontSize:12,color:'#9ca3af',marginBottom:14}}>
-          Gunakan PIN 6-digit untuk masuk ke aplikasi dengan cepat di perangkat ini tanpa mengetik password.
+        <div style={s.secTitle}>
+          <Lock size={16} /> Keamanan & PIN Login
+        </div>
+        <div style={{fontSize:12,color:'var(--text-sub)',marginBottom:14}}>
+          Gunakan PIN 6-digit untuk masuk ke aplikasi dengan cepat di perangkat ini.
         </div>
 
-        <div style={{display:'flex', alignItems:'center', justifyContent:'space-between', padding:'12px 14px', background:'#fff', borderRadius:9, boxShadow:'0 1px 3px rgba(0,0,0,.06)'}}>
-          <div>
-            <div style={{fontSize:13, fontWeight:600, color: hasPinSet ? '#166534' : '#1f2937'}}>
-              {hasPinSet ? '🟢 PIN Login Aktif' : '⚪ PIN Belum Diatur'}
-            </div>
-            <div style={{fontSize:11, color:'#9ca3af', marginTop:2}}>
-              {hasPinSet ? 'Anda bisa login cepat menggunakan PIN' : 'Atur PIN Anda sekarang'}
+        <div style={{display:'flex', alignItems:'center', justifyContent:'space-between', padding:'14px 16px', background:'var(--bg-card)', borderRadius:16, border:'1px solid var(--border)'}}>
+          <div style={{display:'flex', alignItems:'center', gap:10}}>
+            {hasPinSet ? <ShieldCheck size={24} color="#22c55e" /> : <ShieldAlert size={24} color="var(--text-muted)" />}
+            <div>
+              <div style={{fontSize:13, fontWeight:700, color: hasPinSet ? '#166534' : 'var(--text)'}}>
+                {hasPinSet ? 'PIN Login Aktif' : 'PIN Belum Diatur'}
+              </div>
+              <div style={{fontSize:11, color:'var(--text-sub)', marginTop:2}}>
+                {hasPinSet ? 'Login cepat dengan PIN aktif' : 'Atur PIN Anda sekarang'}
+              </div>
             </div>
           </div>
 
           <div style={{display:'flex', gap:8}}>
             {hasPinSet && (
               <button 
-                style={{background:'#fee2e2', color:'#ef4444', border:'none', borderRadius:8, padding:'6px 12px', cursor:'pointer', fontSize:12, fontWeight:600}}
+                style={{background:'#fee2e2', color:'#ef4444', border:'none', borderRadius:10, padding:'7px 12px', cursor:'pointer', fontSize:12, fontWeight:600, display:'flex', alignItems:'center', gap:4}}
                 onClick={deletePin}
                 disabled={saving}
               >
-                Hapus
+                <Trash2 size={13} /> Hapus
               </button>
             )}
             <button 
-              style={{background:hasPinSet?'#f3f4f6':'#667eea', color:hasPinSet?'#4b5563':'#fff', border:'none', borderRadius:8, padding:'6px 12px', cursor:'pointer', fontSize:12, fontWeight:600}}
+              style={{background:hasPinSet?'var(--bg-input)':'var(--primary)', color:hasPinSet?'var(--text)':'#111', border:'1px solid var(--border)', borderRadius:10, padding:'7px 14px', cursor:'pointer', fontSize:12, fontWeight:700, display:'flex', alignItems:'center', gap:4}}
               onClick={openPinSetup}
               disabled={saving}
             >
-              {hasPinSet ? 'Ubah PIN' : 'Atur PIN'}
+              <KeyRound size={13} /> {hasPinSet ? 'Ubah PIN' : 'Atur PIN'}
             </button>
           </div>
         </div>
