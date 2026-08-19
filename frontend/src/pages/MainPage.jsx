@@ -45,6 +45,18 @@ export default function MainPage() {
   const [status,     setStatus]     = useState({ msg:'⏳ Memuat...', type:'syncing' });
   const [loading,    setLoading]    = useState(false);
   const [editTx,     setEditTx]     = useState(null);
+  const [dupTx,      setDupTx]      = useState(null);
+
+  const handleDuplicate = (tx) => {
+    // Buat salinan data tanpa id agar menjadi transaksi baru (POST), tanggal diset ke hari ini
+    const todayStr = new Date().toISOString().slice(0, 10);
+    setDupTx({
+      ...tx,
+      id: null,
+      date: todayStr
+    });
+  };
+
   const [prefs,      setPrefs]      = useState({
     menuOrder: DEFAULT_ORDER, hiddenSections:[], tabInCats:[], tabOutCats:[]
   });
@@ -263,7 +275,7 @@ export default function MainPage() {
           {section==='real'      && <DashboardReal token={token} wallets={wallets} allData={allData} prefs={prefs}/>}
           {section==='tabungan'  && <Tabungan     wallets={wallets} allData={allData} prefs={prefs}/>}
           {section==='bulanan'   && <Bulanan      data={activeData}/>}
-          {section==='riwayat'   && <Riwayat      data={activeData} token={token} wallet={wallet} onRefresh={refresh} onEdit={setEditTx}/>}
+          {section==='riwayat'   && <Riwayat      data={activeData} token={token} wallet={wallet} onRefresh={refresh} onEdit={setEditTx} onDuplicate={handleDuplicate}/>}
           {section==='tambah'    && <TambahForm   data={activeData} token={token} wallet={wallet} onRefresh={refresh} onDone={()=>setSection('tambah')}/>}
           {section==='cepat'     && <TransaksiCepat token={token} wallet={wallet} data={activeData} onRefresh={refresh}/>}
           {section==='kategori'  && <Kategori     data={activeData} token={token} wallet={wallet} onRefresh={refresh}/>}
@@ -286,6 +298,21 @@ export default function MainPage() {
             </div>
             <TambahForm data={activeData} token={token} wallet={wallet} editTx={editTx}
               onRefresh={refresh} onDone={() => setEditTx(null)}/>
+          </div>
+        </div>
+      )}
+
+      {/* DUPLICATE MODAL */}
+      {dupTx && (
+        <div style={st.overlay} onClick={() => setDupTx(null)}>
+          <div style={st.modal} onClick={e => e.stopPropagation()}>
+            <div style={st.modalHead}>
+              <span style={{fontWeight:700, fontSize:15, color:'var(--text)'}}>📋 Buat Transaksi Serupa</span>
+              <button style={{background:'none',border:'none',fontSize:22,color:'var(--text-muted)',cursor:'pointer'}}
+                onClick={() => setDupTx(null)}>×</button>
+            </div>
+            <TambahForm data={activeData} token={token} wallet={wallet} editTx={dupTx}
+              onRefresh={refresh} onDone={() => setDupTx(null)}/>
           </div>
         </div>
       )}

@@ -2,7 +2,7 @@ import { swalConfirm } from '../swal.js';
 import React, { useState } from 'react';
 import { apiFetch, fRp, MONTHS, NOW } from '../api';
 
-export default function Riwayat({ data, token, wallet, onRefresh, onEdit }) {
+export default function Riwayat({ data, token, wallet, onRefresh, onEdit, onDuplicate }) {
   const [month,    setMonth]    = useState(NOW.getMonth());
   const [year,     setYear]     = useState(NOW.getFullYear());
   const [search,   setSearch]   = useState('');
@@ -135,8 +135,9 @@ export default function Riwayat({ data, token, wallet, onRefresh, onEdit }) {
                 {isInc?'+':'−'} {fRp(t.amount)}
               </span>
               <div style={{display:'flex',gap:4,marginTop:4}}>
-                <button style={s.editBtn} onClick={()=>onEdit(t)}>✏️</button>
-                <button style={s.delBtn}  onClick={()=>deleteTx(t.id)} disabled={deleting===t.id}>
+                <button style={s.dupBtn} onClick={()=>onDuplicate(t)} title="Salin / Buat Transaksi Sama">📋</button>
+                <button style={s.editBtn} onClick={()=>onEdit(t)} title="Edit Transaksi">✏️</button>
+                <button style={s.delBtn}  onClick={()=>deleteTx(t.id)} disabled={deleting===t.id} title="Hapus Transaksi">
                   {deleting===t.id ? '⏳' : '🗑️'}
                 </button>
               </div>
@@ -160,6 +161,7 @@ const s = {
   txItem:      {background:'var(--bg-card)',padding:'12px 14px',borderRadius:16,marginBottom:8,display:'flex',alignItems:'center',gap:12,boxShadow:'0 1px 4px rgba(0,0,0,.05)',border:'1px solid var(--border)'},
   dateBadge:   {width:46,minWidth:46,height:54,borderRadius:12,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:1},
   txRight:     {display:'flex',flexDirection:'column',alignItems:'flex-end',gap:2,marginLeft:4},
+  dupBtn:      {background:'var(--bg-section)',color:'var(--text)',padding:'4px 8px',fontSize:12,borderRadius:8,border:'1px solid var(--border)',cursor:'pointer'},
   editBtn:     {background:'var(--bg-section)',color:'var(--text)',padding:'4px 8px',fontSize:12,borderRadius:8,border:'1px solid var(--border)',cursor:'pointer'},
   delBtn:      {background:'#fee2e2',color:'#dc2626',padding:'4px 8px',fontSize:12,borderRadius:8,border:'none',cursor:'pointer'},
   empty:       {textAlign:'center',padding:32,color:'var(--text-muted)',fontSize:13},
