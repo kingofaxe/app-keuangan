@@ -406,6 +406,138 @@ app.get('/api/search', auth, async (req, res) => {
   } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
+// ─── REPORTS / COMPARISON ─────────────────────
+app.get('/api/reports/comparison', auth, async (req, res) => {
+  try {
+    const { granularity = 'month', start, end, wallet_id } = req.query;
+    
+    // 1. Get user wallets filter
+    let walletClause = 'WHERE w.user_id = $1';
+    const params = [req.user.id];
+    if (wallet_id) {
+      params.push(wallet_id);
+      walletClause += ` AND w.id = $${params.length}`;
+    }
+
+    // 2. Fetch categories for user/wallet
+    const catQuery = `
+      SELECT DISTINCT c.id, c.name 
+      FROM categories c
+      JOIN wallets w ON w.id = c.wallet_id
+      ${walletClause} AND c.type = 'expense'
+      ORDER BY c.name
+    `;
+    const catsRes = await pool.query(catQuery, params);
+
+    // Color palette mapping helper
+    const COLOR_PALETTE = [
+      '#3b82f6', '#ef4444', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', 
+      '#06b6d4', '#f97316', '#84cc16', '#6366f1', '#14b8a6', '#d97706'
+    ];
+
+    // Helper to generate period labels
+    const periods = [];
+    if (granularity === 'year') {
+      const sYear = start ? parseInt(start, 10) : new Date().getFullYear() - 2;
+      const eYear = end ? parseInt(end, 10) : new Date().getFullYear();
+      for (let y = sYear; y <= eYear; y++) {
+        periods.push(String(y));
+      }
+    } else {
+      // month granularity (Format: YYYY-MM)
+      let sDate = start ? new Date(start + '-01') : new Date();
+      if (!start) sDate.setMonth(sDate.getMonth() - 5); // default last 6 months
+      let eDate = end ? new Date(end + '-01') : new Date();
+
+      let curr = new Date(sDate.getFullYear(), sDate.getMonth(), 1);
+      const targetEnd = new Date(eDate.getFullYear(), eDate.getMonth(), 1);
+      while (curr <= targetEnd) {
+        const m = String(curr.getMonth() + 1).padStart(2, '0');
+        periods.push(`${curr.getFullYear()}-${m}`);
+        curr.setMonth(curr.getMonth() + 1);
+      }
+    }
+
+    // 3. Query transactions
+    let txQuery = `
+      SELECT 
+        c.id as category_id,
+        c.name as category_name,
+        t.amount,
+        t.date
+      FROM transactions t
+      JOIN categories c ON c.id = t.category_id
+      JOIN wallets w ON w.id = t.wallet_id
+      ${walletClause} AND t.type = 'expense'
+    `;
+
+    if (granularity === 'year' && periods.length) {
+      txQuery += ` AND EXTRACT(YEAR FROM t.date) >= ${periods[0]} AND EXTRACT(YEAR FROM t.date) <= ${periods[periods.length - 1]}`;
+    } else if (granularity === 'month' && periods.length) {
+      const startDateStr = `${periods[0]}-01`;
+      const endYearMonth = periods[periods.length - 1].split('-');
+      const lastDay = new Date(parseInt(endYearMonth[0], 10), parseInt(endYearMonth[1], 10), 0).getDate();
+      const endDateStr = `${periods[periods.length - 1]}-${String(lastDay).padStart(2, '0')}`;
+      txQuery += ` AND t.date >= '${startDateStr}' AND t.date <= '${endDateStr}'`;
+    }
+
+    const txRes = await pool.query(txQuery, params);
+
+    // Grouping totals by period and category
+    // key: category_id or name -> { period: totalAmount }
+    const catMap = {};
+    catsRes.rows.forEach((cat, idx) => {
+      catMap[cat.name] = {
+        id: String(cat.id),
+        name: cat.name,
+        color: COLOR_PALETTE[idx % COLOR_PALETTE.length],
+        totals: {}
+      };
+      periods.forEach(p => { catMap[cat.name].totals[p] = 0; });
+    });
+
+    txRes.rows.forEach(row => {
+      const d = new Date(row.date);
+      let pKey = '';
+      if (granularity === 'year') {
+        pKey = String(d.getFullYear());
+      } else {
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        pKey = `${d.getFullYear()}-${m}`;
+      }
+
+      const catName = row.category_name || 'Lainnya';
+      if (!catMap[catName]) {
+        // If category is not in initial list but has tx
+        catMap[catName] = {
+          id: String(row.category_id || 'other'),
+          name: catName,
+          color: COLOR_PALETTE[Object.keys(catMap).length % COLOR_PALETTE.length],
+          totals: {}
+        };
+        periods.forEach(p => { catMap[catName].totals[p] = 0; });
+      }
+
+      if (catMap[catName].totals[pKey] !== undefined) {
+        catMap[catName].totals[pKey] += Number(row.amount);
+      }
+    });
+
+    const categories = Object.values(catMap).map(c => ({
+      id: c.id,
+      name: c.name,
+      color: c.color,
+      data: periods.map(p => c.totals[p] || 0)
+    }));
+
+    res.json({
+      granularity,
+      periods,
+      categories
+    });
+  } catch(e) { res.status(500).json({ error: e.message }); }
+});
+
 // ─── TRANSACTION TEMPLATES ────────────────────
 app.get('/api/templates', auth, async (req, res) => {
   try {

@@ -25,12 +25,14 @@ import {
   Loader2,
   Copy,
   Edit3,
-  X
+  X,
+  TrendingUp
 } from 'lucide-react';
 import Dashboard     from '../components/Dashboard';
 import Mingguan      from '../components/Mingguan';
 import Tabungan      from '../components/Tabungan';
 import Bulanan       from '../components/Bulanan';
+import ComparisonView from '../components/ComparisonView/ComparisonView';
 import Riwayat       from '../components/Riwayat';
 import TambahForm    from '../components/TambahForm';
 import Kategori      from '../components/Kategori';
@@ -45,6 +47,7 @@ const MENU = [
   { id:'real',      icon: Wallet, label:'Saldo'    },
   { id:'tabungan',  icon: Landmark, label:'Tabungan' },
   { id:'bulanan',   icon: Calendar, label:'Bulanan'  },
+  { id:'perbandingan', icon: TrendingUp, label:'Tren' },
   { id:'tambah',    icon: PlusCircle, label:'Tambah'   },
   { id:'cepat',     icon: Zap, label:'Cepat'    },
   { id:'riwayat',   icon: History, label:'Riwayat'  },
@@ -308,6 +311,7 @@ export default function MainPage() {
           {section==='real'      && <DashboardReal token={token} wallets={wallets} allData={allData} prefs={prefs}/>}
           {section==='tabungan'  && <Tabungan     wallets={wallets} allData={allData} prefs={prefs}/>}
           {section==='bulanan'   && <Bulanan      data={activeData}/>}
+          {section==='perbandingan' && <ComparisonView token={token} wallet={wallet}/>}
           {section==='riwayat'   && <Riwayat      data={activeData} token={token} wallet={wallet} onRefresh={refresh} onEdit={setEditTx} onDuplicate={handleDuplicate}/>}
           {section==='tambah'    && <TambahForm   data={activeData} token={token} wallet={wallet} onRefresh={refresh} onDone={()=>setSection('tambah')}/>}
           {section==='cepat'     && <TransaksiCepat token={token} wallet={wallet} data={activeData} onRefresh={refresh}/>}
