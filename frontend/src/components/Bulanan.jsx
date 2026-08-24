@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 import { fRp, MONTHS, NOW } from '../api';
-import { ChevronLeft, ChevronRight, ArrowDownLeft, ArrowUpRight, BarChart2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ArrowDownLeft, ArrowUpRight, BarChart2, ChevronDown, ChevronUp } from 'lucide-react';
 
 const COLORS = ['#ffd233','#22c55e','#f59e0b','#ef4444','#8b5cf6','#0ea5e9','#ec4899','#14b8a6','#f97316','#6366f1','#84cc16','#06b6d4'];
 
@@ -45,11 +45,22 @@ export default function Bulanan({ data }) {
   });
 
   const incCat={}, expCat={};
+  const incTxs={}, expTxs={};
   let totInc=0, totExp=0;
   txs.forEach(t => {
     const cat = t.category_name || 'Lainnya';
-    if (t.type==='income') { incCat[cat]=(incCat[cat]||0)+Number(t.amount); totInc+=Number(t.amount); }
-    else                   { expCat[cat]=(expCat[cat]||0)+Number(t.amount); totExp+=Number(t.amount); }
+    if (t.type==='income') { 
+      incCat[cat]=(incCat[cat]||0)+Number(t.amount); 
+      totInc+=Number(t.amount); 
+      if (!incTxs[cat]) incTxs[cat] = [];
+      incTxs[cat].push(t);
+    }
+    else { 
+      expCat[cat]=(expCat[cat]||0)+Number(t.amount); 
+      totExp+=Number(t.amount); 
+      if (!expTxs[cat]) expTxs[cat] = [];
+      expTxs[cat].push(t);
+    }
   });
   const saldo = totInc - totExp;
 
@@ -103,8 +114,8 @@ export default function Bulanan({ data }) {
 
       {/* DETAIL */}
       <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:10}}>
-        <CatList label="Pemasukan" map={incCat} total={totInc} type="income"/>
-        <CatList label="Pengeluaran" map={expCat} total={totExp} type="expense"/>
+        <CatList label="Pemasukan" map={incCat} txsMap={incTxs} total={totInc} type="income"/>
+        <CatList label="Pengeluaran" map={expCat} txsMap={expTxs} total={totExp} type="expense"/>
       </div>
     </div>
   );
@@ -138,12 +149,17 @@ function PieSection({ title, data, colorOffset, type }) {
   );
 }
 
-function CatList({ label, map, total, type }) {
+function CatList({ label, map, txsMap, total, type }) {
+  const [expandedCat, setExpandedCat] = useState(null);
   const keys = Object.keys(map).sort((a,b)=>map[b]-map[a]);
   const accentColor = type==='income'?'#22c55e':'#ef4444';
   const headerBg    = type==='income'?'#dcfce7':'#fee2e2';
   const headerColor = type==='income'?'#166534':'#991b1b';
   const Icon = type === 'income' ? ArrowDownLeft : ArrowUpRight;
+
+  const toggleExpand = (catName) => {
+    setExpandedCat(prev => prev === catName ? null : catName);
+  };
 
   return (
     <div style={s.catListBox}>
@@ -151,12 +167,44 @@ function CatList({ label, map, total, type }) {
         <Icon size={14} /> {label}
       </div>
       {!keys.length && <div style={{textAlign:'center', color:'var(--text-muted)', fontSize:12, padding:16}}>Belum ada</div>}
-      {keys.map(c => (
-        <div key={c} style={{display:'flex', justifyContent:'space-between', alignItems:'center', padding:'10px 14px', borderBottom:'1px solid var(--row-border)', fontSize:12}}>
-          <span style={{flex:1, marginRight:6, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', color:'var(--text-sub)'}}>{c}</span>
-          <span style={{color:'var(--text)', fontWeight:700, whiteSpace:'nowrap'}}>{fRp(map[c])}</span>
-        </div>
-      ))}
+      {keys.map(c => {
+        const isExpanded = expandedCat === c;
+        const listTxs = txsMap[c] || [];
+        return (
+          <div key={c} style={{borderBottom:'1px solid var(--row-border)'}}>
+            <div 
+              onClick={() => toggleExpand(c)}
+              style={{display:'flex', justifyContent:'space-between', alignItems:'center', padding:'10px 14px', fontSize:12, cursor:'pointer', userSelect:'none'}}>
+              <div style={{display:'flex', alignItems:'center', gap:6, flex:1, marginRight:6, overflow:'hidden'}}>
+                {isExpanded ? <ChevronUp size={14} color="var(--text-sub)" /> : <ChevronDown size={14} color="var(--text-sub)" />}
+                <span style={{overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', color:'var(--text-sub)'}}>{c}</span>
+              </div>
+              <span style={{color:'var(--text)', fontWeight:700, whiteSpace:'nowrap'}}>{fRp(map[c])}</span>
+            </div>
+
+            {/* EXPANDED TRANSACTIONS LIST */}
+            {isExpanded && (
+              <div style={{background:'var(--bg-section)', padding:'6px 14px 10px 30px', fontSize:11, borderTop:'1px dashed var(--border)'}}>
+                {listTxs.map(t => {
+                  const d = new Date(t.date);
+                  const dateStr = `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}`;
+                  return (
+                    <div key={t.id} style={{display:'flex', justifyContent:'space-between', alignItems:'center', padding:'4px 0', borderBottom:'1px dotted var(--border)'}}>
+                      <div style={{display:'flex', flexDirection:'column', flex:1, marginRight:8, overflow:'hidden'}}>
+                        <span style={{color:'var(--text)', fontWeight:600, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap'}}>
+                          {t.sub_category_name ? `${t.sub_category_name} - ` : ''}{t.remark || 'Tanpa catatan'}
+                        </span>
+                        <span style={{fontSize:10, color:'var(--text-muted)'}}>{dateStr}</span>
+                      </div>
+                      <span style={{fontWeight:700, color: accentColor}}>{fRp(t.amount)}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      })}
       {keys.length > 0 && (
         <div style={{display:'flex', justifyContent:'space-between', padding:'10px 14px', fontWeight:700, fontSize:12, background:'var(--bg-section)', borderTop:'1px solid var(--border)', color:'var(--text)'}}>
           <span>Total</span><span style={{color:accentColor}}>{fRp(total)}</span>

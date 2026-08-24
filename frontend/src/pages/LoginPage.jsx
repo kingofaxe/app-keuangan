@@ -43,6 +43,25 @@ export default function LoginPage() {
     }
   }, []);
 
+  // Listen to physical keyboard events when PIN mode is active
+  useEffect(() => {
+    if (!isPinMode || loading) return;
+
+    const handleKeyDown = (e) => {
+      // If user typed numbers 0-9 (numpad or top row)
+      if (/^[0-9]$/.test(e.key)) {
+        handleKeyPress(parseInt(e.key, 10));
+      } else if (e.key === 'Backspace') {
+        handleBackspace();
+      } else if (e.key === 'Escape' || e.key === 'Delete') {
+        handleClear();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isPinMode, pinDigits, loading]);
+
   const doLogin = async () => {
     if (!username || !password) return;
     setLoading(true); setError('');
