@@ -22,21 +22,23 @@ import {
   Tag,
   Lock,
   Trash2,
-  X
+  X,
+  TrendingUp
 } from 'lucide-react';
 
 const MENU_DEFS = {
-  dashboard: { label: 'Tahunan', icon: BarChart3 },
-  mingguan:  { label: 'Mingguan', icon: CalendarDays },
-  real:      { label: 'Saldo Real', icon: Wallet },
-  tabungan:  { label: 'Tabungan', icon: Landmark },
-  bulanan:   { label: 'Bulanan', icon: Calendar },
-  tambah:    { label: 'Tambah', icon: PlusCircle },
-  cepat:     { label: 'Transaksi Cepat', icon: Zap },
-  riwayat:   { label: 'Riwayat', icon: History },
-  kategori:  { label: 'Kategori', icon: Tag },
-  dompet:    { label: 'Dompet', icon: Wallet },
-  settings:  { label: 'Pengaturan', icon: SettingsIcon },
+  dashboard:    { label: 'Tahunan', icon: BarChart3 },
+  mingguan:     { label: 'Mingguan', icon: CalendarDays },
+  real:         { label: 'Saldo Real', icon: Wallet },
+  tabungan:     { label: 'Tabungan', icon: Landmark },
+  bulanan:      { label: 'Bulanan', icon: Calendar },
+  perbandingan: { label: 'Tren', icon: TrendingUp },
+  tambah:       { label: 'Tambah', icon: PlusCircle },
+  cepat:        { label: 'Transaksi Cepat', icon: Zap },
+  riwayat:      { label: 'Riwayat', icon: History },
+  kategori:     { label: 'Kategori', icon: Tag },
+  dompet:       { label: 'Dompet', icon: Wallet },
+  settings:     { label: 'Pengaturan', icon: SettingsIcon },
 };
 const NON_HIDEABLE = ['tambah','settings'];
 

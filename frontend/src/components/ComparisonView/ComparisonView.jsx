@@ -3,6 +3,7 @@ import { apiFetch, fRp } from '../../api';
 import GranularityToggle from './GranularityToggle';
 import RangePicker from './RangePicker';
 import ChartModeToggle from './ChartModeToggle';
+import TypeToggle from './TypeToggle';
 import CategoryFilter from './CategoryFilter';
 import ComparisonChart from './ComparisonChart';
 import { Loader2, AlertCircle, TrendingUp } from 'lucide-react';
@@ -10,6 +11,7 @@ import { Loader2, AlertCircle, TrendingUp } from 'lucide-react';
 export default function ComparisonView({ token, wallet }) {
   const [granularity, setGranularity] = useState('month'); // 'month' | 'year'
   const [chartMode, setChartMode] = useState('stacked'); // 'stacked' | 'grouped'
+  const [type, setType] = useState('expense'); // 'expense' | 'income'
   
   // Default range
   const now = new Date();
@@ -55,6 +57,7 @@ export default function ComparisonView({ token, wallet }) {
 
     const query = new URLSearchParams({
       granularity,
+      type,
       start: dateRange.start || '',
       end: dateRange.end || '',
     });
@@ -77,7 +80,7 @@ export default function ComparisonView({ token, wallet }) {
       });
 
     return () => { isMounted = false; };
-  }, [granularity, dateRange, wallet, token]);
+  }, [granularity, type, dateRange, wallet, token]);
 
   const toggleCategory = (catId) => {
     setActiveCategories(prev => 
@@ -103,8 +106,8 @@ export default function ComparisonView({ token, wallet }) {
             <TrendingUp size={22} color="var(--primary)" />
           </div>
           <div>
-            <div style={st.title}>Perbandingan Pengeluaran</div>
-            <div style={st.subtitle}>Analisis tren & perbandingan antar kategori</div>
+            <div style={st.title}>Perbandingan {type === 'income' ? 'Pemasukan' : 'Pengeluaran'}</div>
+            <div style={st.subtitle}>Analisis tren & perbandingan per kategori</div>
           </div>
         </div>
       </div>
@@ -112,6 +115,7 @@ export default function ComparisonView({ token, wallet }) {
       {/* CONTROLS BAR */}
       <div style={st.controlsCard}>
         <div style={st.toggleRow}>
+          <TypeToggle type={type} onChange={setType} />
           <GranularityToggle granularity={granularity} onChange={handleGranularityChange} />
           <ChartModeToggle mode={chartMode} onChange={setChartMode} />
         </div>

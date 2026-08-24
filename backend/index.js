@@ -409,7 +409,8 @@ app.get('/api/search', auth, async (req, res) => {
 // ─── REPORTS / COMPARISON ─────────────────────
 app.get('/api/reports/comparison', auth, async (req, res) => {
   try {
-    const { granularity = 'month', start, end, wallet_id } = req.query;
+    const { granularity = 'month', type = 'expense', start, end, wallet_id } = req.query;
+    const txType = type === 'income' ? 'income' : 'expense';
     
     // 1. Get user wallets filter
     let walletClause = 'WHERE w.user_id = $1';
@@ -424,10 +425,10 @@ app.get('/api/reports/comparison', auth, async (req, res) => {
       SELECT DISTINCT c.id, c.name 
       FROM categories c
       JOIN wallets w ON w.id = c.wallet_id
-      ${walletClause} AND c.type = 'expense'
+      ${walletClause} AND c.type = $${params.length + 1}
       ORDER BY c.name
     `;
-    const catsRes = await pool.query(catQuery, params);
+    const catsRes = await pool.query(catQuery, [...params, txType]);
 
     // Color palette mapping helper
     const COLOR_PALETTE = [
@@ -468,7 +469,7 @@ app.get('/api/reports/comparison', auth, async (req, res) => {
       FROM transactions t
       JOIN categories c ON c.id = t.category_id
       JOIN wallets w ON w.id = t.wallet_id
-      ${walletClause} AND t.type = 'expense'
+      ${walletClause} AND t.type = $${params.length + 1}
     `;
 
     if (granularity === 'year' && periods.length) {
@@ -481,7 +482,7 @@ app.get('/api/reports/comparison', auth, async (req, res) => {
       txQuery += ` AND t.date >= '${startDateStr}' AND t.date <= '${endDateStr}'`;
     }
 
-    const txRes = await pool.query(txQuery, params);
+    const txRes = await pool.query(txQuery, [...params, txType]);
 
     // Grouping totals by period and category
     // key: category_id or name -> { period: totalAmount }
