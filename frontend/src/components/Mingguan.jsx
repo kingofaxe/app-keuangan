@@ -163,7 +163,10 @@ export default function Mingguan({ data }) {
               <div key={t.id} style={s.txRow}>
                 <div style={{flex:1}}>
                   <div style={{fontSize:13,fontWeight:600,color:'var(--text)'}}>{label}</div>
-                  <div style={{fontSize:11,color:'var(--text-muted)'}}>{formatFull(t.date)}</div>
+                  <div style={{fontSize:11,color:'var(--text-muted)'}}>
+                    {formatFull(t.date)}
+                    {(t.updated_by_name || t.created_by_name) ? ` · ${t.updated_by_name || t.created_by_name}` : ''}
+                  </div>
                 </div>
                 <span style={{fontWeight:700,fontSize:13,color:'#ef4444',whiteSpace:'nowrap'}}>
                   − {fRp(t.amount)}

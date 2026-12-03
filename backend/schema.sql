@@ -130,3 +130,32 @@ CREATE TABLE IF NOT EXISTS transaction_templates (
 
 CREATE INDEX IF NOT EXISTS idx_templates_wallet ON transaction_templates(wallet_id);
 
+-- =============================================
+-- SCHEMA v5 ADDITIONS: SHARED WALLETS & TX USER TRACKING
+-- =============================================
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='wallets' AND column_name='is_shared') THEN
+    ALTER TABLE wallets ADD COLUMN is_shared BOOLEAN DEFAULT FALSE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='transactions' AND column_name='created_by') THEN
+    ALTER TABLE transactions ADD COLUMN created_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='transactions' AND column_name='updated_by') THEN
+    ALTER TABLE transactions ADD COLUMN updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
+  END IF;
+END $$;
+
+CREATE TABLE IF NOT EXISTS wallet_access (
+  id         SERIAL PRIMARY KEY,
+  wallet_id  INTEGER NOT NULL REFERENCES wallets(id) ON DELETE CASCADE,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role       VARCHAR(10) NOT NULL CHECK (role IN ('view', 'edit')),
+  sort_order INTEGER DEFAULT 0,
+  created_at TIMESTAMP DEFAULT NOW(),
+  UNIQUE (wallet_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_wallet_access_wallet ON wallet_access(wallet_id);
+CREATE INDEX IF NOT EXISTS idx_wallet_access_user   ON wallet_access(user_id);
+
+

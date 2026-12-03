@@ -26,7 +26,10 @@ import {
   Copy,
   Edit3,
   X,
-  TrendingUp
+  TrendingUp,
+  Users,
+  Eye,
+  RefreshCw
 } from 'lucide-react';
 import Dashboard     from '../components/Dashboard';
 import Mingguan      from '../components/Mingguan';
@@ -132,7 +135,10 @@ export default function MainPage() {
       setLoading(true);
       try {
         const ws = await loadWallets();
-        if (!ws.length) return;
+        if (!ws.length) {
+          setStatus({ msg:'Terhubung (belum ada dompet)', type:'' });
+          return;
+        }
         setWallet(ws[0]);
         const { map, allCats } = await loadAllWallets(ws);
         setActiveData(map[ws[0].id] || { categories:[], transactions:[] });
@@ -159,13 +165,18 @@ export default function MainPage() {
   }, [wallet]);
 
   const refresh = useCallback(async () => {
-    if (!wallet) return;
     setLoading(true);
     setStatus({ msg:'Menyinkronkan...', type:'syncing' });
     try {
       const ws = await loadWallets();
+      if (!ws.length) {
+        setWallet(null);
+        setActiveData({ categories:[], transactions:[] });
+        setStatus({ msg:'Tersinkron', type:'' });
+        return;
+      }
       const { map } = await loadAllWallets(ws);
-      const w = ws.find(x => x.id===wallet.id) || ws[0];
+      const w = ws.find(x => x.id===wallet?.id) || ws[0];
       setWallet(w);
       setActiveData(map[w.id] || { categories:[], transactions:[] });
       setStatus({ msg:'Tersinkron', type:'' });
@@ -177,7 +188,9 @@ export default function MainPage() {
     const ws = await loadWallets();
     if (ws.length) {
       const { map } = await loadAllWallets(ws);
-      setActiveData(map[wallet?.id || ws[0].id] || { categories:[], transactions:[] });
+      const w = ws.find(x => x.id===wallet?.id) || ws[0];
+      setWallet(w);
+      setActiveData(map[w.id] || { categories:[], transactions:[] });
     }
   };
 
@@ -190,6 +203,8 @@ export default function MainPage() {
   const statusClr = status.type==='error' ? '#991b1b' : status.type==='syncing' ? '#92400e' : '#166534';
 
   const isAdmin = user?.isAdmin===true || user?.isAdmin==='true';
+  const isViewOnly = wallet?.access_role === 'view';
+  const canEditWallet = Boolean(wallet && !isViewOnly);
 
   return (
     <div style={st.page}>
@@ -226,16 +241,29 @@ export default function MainPage() {
         </div>
 
         {/* STATUS BAR */}
-        <div style={{padding:'6px 16px', fontSize:11, background:statusBg, color:statusClr, letterSpacing:.2, display:'flex', alignItems:'center', gap:6}}>
-          {status.type==='error' ? <AlertCircle size={13} /> : status.type==='syncing' ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle2 size={13} />}
-          <span>{status.msg}</span>
+        <div style={{padding:'6px 16px', fontSize:11, background:statusBg, color:statusClr, letterSpacing:.2, display:'flex', alignItems:'center', justifyContent:'space-between', gap:6}}>
+          <div style={{display:'flex', alignItems:'center', gap:6}}>
+            {status.type==='error' ? <AlertCircle size={13} /> : status.type==='syncing' ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle2 size={13} />}
+            <span>{status.msg}</span>
+          </div>
+          <button
+            type="button"
+            onClick={refresh}
+            disabled={loading}
+            title="Sinkronkan Data Terbaru"
+            style={{background:'rgba(0,0,0,0.06)',border:'none',color:statusClr,borderRadius:8,padding:'3px 8px',fontSize:10,fontWeight:700,cursor:'pointer',display:'flex',alignItems:'center',gap:4}}
+          >
+            <RefreshCw size={11} className={loading ? 'animate-spin' : ''} /> Sync
+          </button>
         </div>
 
         {/* WALLET TABS */}
-        <div style={{ ...st.walletRow, background: 'var(--bg-page)', padding: '12px 16px', gap: 10 }}>
+        <div style={{ ...st.walletRow, background: 'var(--bg-page)', padding: '12px 16px', gap: 10, overflowX: 'auto' }}>
           {wallets.map(w => {
             const cleanLabel = (w.label || '').replace(/^[\uD800-\uDBFF][\uDC00-\uDFFF]|\p{Emoji}\s*/gu, '').trim() || w.name;
             const isSelected = wallet?.id===w.id;
+            const isShared = Boolean(w.is_shared);
+            const isView = w.access_role === 'view';
             return (
               <button key={w.id}
                 onClick={() => setWallet(w)}
@@ -251,15 +279,52 @@ export default function MainPage() {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: 8,
-                  fontWeight: 700
+                  gap: 6,
+                  fontWeight: 700,
+                  whiteSpace: 'nowrap'
                 }}>
-                <Wallet size={16} />
+                {isShared ? <Users size={15} /> : <Wallet size={16} />}
                 <span>{cleanLabel}</span>
+                {isShared && isView && (
+                  <span style={{
+                    fontSize:9, fontWeight:800, padding:'2px 6px', borderRadius:10,
+                    background: isSelected ? 'rgba(0,0,0,0.12)' : 'rgba(59,130,246,0.14)',
+                    color: isSelected ? '#111' : '#1d4ed8',
+                    display:'inline-flex', alignItems:'center', gap:3
+                  }}>
+                    <Eye size={10} /> View
+                  </span>
+                )}
               </button>
             );
           })}
         </div>
+
+        {/* SHARED WALLET INFO BANNER */}
+        {wallet?.is_shared && (
+          <div style={{
+            padding:'7px 16px',
+            fontSize:11,
+            display:'flex',
+            alignItems:'center',
+            justifyContent:'space-between',
+            flexWrap:'wrap',
+            gap:6,
+            background: isViewOnly ? 'rgba(59,130,246,0.08)' : 'rgba(34,197,94,0.08)',
+            color: isViewOnly ? '#1d4ed8' : '#15803d',
+            borderBottom:'1px solid var(--border)'
+          }}>
+            <span style={{display:'flex',alignItems:'center',gap:6,fontWeight:700}}>
+              {isViewOnly ? <Eye size={13} /> : <Users size={13} />}
+              {isViewOnly ? 'Dompet Bersama · Mode Lihat Saja (View Only)' : 'Dompet Bersama · Akses Edit'}
+            </span>
+            {wallet.members?.length > 0 && (
+              <span style={{opacity:0.85,fontSize:10}}>
+                Anggota: {wallet.members.map(m => `${m.display_name} (${m.role === 'edit' ? 'Edit' : 'View'})`).join(', ')}
+              </span>
+            )}
+          </div>
+        )}
 
         {/* BOTTOM NAV */}
         <div style={{ 
@@ -312,11 +377,11 @@ export default function MainPage() {
           {section==='tabungan'  && <Tabungan     wallets={wallets} allData={allData} prefs={prefs}/>}
           {section==='bulanan'   && <Bulanan      data={activeData}/>}
           {section==='perbandingan' && <ComparisonView token={token} wallet={wallet}/>}
-          {section==='riwayat'   && <Riwayat      data={activeData} token={token} wallet={wallet} onRefresh={refresh} onEdit={setEditTx} onDuplicate={handleDuplicate}/>}
-          {section==='tambah'    && <TambahForm   data={activeData} token={token} wallet={wallet} onRefresh={refresh} onDone={()=>setSection('tambah')}/>}
-          {section==='cepat'     && <TransaksiCepat token={token} wallet={wallet} data={activeData} onRefresh={refresh}/>}
-          {section==='kategori'  && <Kategori     data={activeData} token={token} wallet={wallet} onRefresh={refresh}/>}
-          {section==='dompet'    && <Dompet       wallets={wallets} token={token} onRefresh={refreshWallets}/>}
+          {section==='riwayat'   && <Riwayat      data={activeData} token={token} wallet={wallet} canEdit={canEditWallet} onRefresh={refresh} onEdit={tx => canEditWallet && setEditTx(tx)} onDuplicate={tx => canEditWallet && handleDuplicate(tx)}/>}
+          {section==='tambah'    && <TambahForm   data={activeData} token={token} wallet={wallet} canEdit={canEditWallet} onRefresh={refresh} onDone={()=>setSection('tambah')}/>}
+          {section==='cepat'     && <TransaksiCepat token={token} wallet={wallet} canEdit={canEditWallet} data={activeData} onRefresh={refresh}/>}
+          {section==='kategori'  && <Kategori     data={activeData} token={token} wallet={wallet} canEdit={canEditWallet} onRefresh={refresh}/>}
+          {section==='dompet'    && <Dompet       wallets={wallets} token={token} isAdmin={isAdmin} onRefresh={refreshWallets}/>}
           {section==='settings'  && <Settings     token={token} allCategories={prefs._allCats||[]} prefs={prefs} onPrefsChange={p=>{
             const merged = [...(p.menuOrder||DEFAULT_ORDER), ...DEFAULT_ORDER.filter(id=>!(p.menuOrder||[]).includes(id))];
             setPrefs({...p, menuOrder:merged});

@@ -1,4 +1,4 @@
-import { swalConfirm } from '../swal.js';
+import { swalConfirm, swalSuccess } from '../swal.js';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -29,7 +29,9 @@ import {
   Eye,
   Check,
   X,
-  Settings
+  Settings,
+  Share2,
+  UserCheck
 } from 'lucide-react';
 
 const COLORS = ['#667eea','#22c55e','#f59e0b','#ef4444','#8b5cf6','#0ea5e9','#ec4899','#14b8a6','#f97316','#6366f1','#84cc16','#06b6d4'];
@@ -362,21 +364,160 @@ function AdminMingguan({ transactions, wallets, allData }) {
 export default function AdminPage() {
   const { token, user, logout } = useAuth();
   const navigate = useNavigate();
-  const [users,    setUsers]    = useState([]);
-  const [viewUser, setViewUser] = useState(null);
-  const [viewData, setViewData] = useState(null);
-  const [form,     setForm]     = useState({ username:'', password:'', display_name:'', is_admin:false });
-  const [editUser, setEditUser] = useState(null);
-  const [tab,      setTab]      = useState('users');
-  const [error,    setError]    = useState('');
-  const [loading,  setLoading]  = useState(false);
+  const [users,         setUsers]         = useState([]);
+  const [allWallets,    setAllWallets]    = useState([]);
+  const [walletFilter,  setWalletFilter]  = useState('all'); // 'all' | 'shared' | 'personal'
+  const [viewUser,      setViewUser]      = useState(null);
+  const [viewData,      setViewData]      = useState(null);
+  const [viewWallet,    setViewWallet]    = useState(null);
+  const [viewWalletData,setViewWalletData]= useState(null);
+  const [form,          setForm]          = useState({ username:'', password:'', display_name:'', is_admin:false });
+  const [editUser,      setEditUser]      = useState(null);
+  const [walletModal,   setWalletModal]   = useState(null);
+  const [tab,           setTab]           = useState('users');
+  const [error,         setError]         = useState('');
+  const [loading,       setLoading]       = useState(false);
 
   const loadUsers = async () => {
     try { setUsers(await apiFetch('/admin/users', {}, token)); }
     catch(e) { setError(e.message); }
   };
 
-  useEffect(() => { loadUsers(); }, []);
+  const loadAllWallets = async () => {
+    try {
+      setAllWallets(await apiFetch('/admin/wallets', {}, token));
+    } catch(e) { setError(e.message); }
+  };
+
+  useEffect(() => {
+    loadUsers();
+    loadAllWallets();
+  }, []);
+
+  const fmtAmt = v => {
+    const r = String(v||'').replace(/\D/g,'');
+    return r ? Number(r).toLocaleString('id-ID') : '';
+  };
+
+  const openCreateWallet = () => {
+    setError('');
+    setWalletModal({
+      mode: 'create',
+      isShared: true,
+      ownerId: users[0]?.id ? String(users[0].id) : '',
+      label: '',
+      name: '',
+      nameEdited: false,
+      initialBalanceStr: '',
+      accessMap: {},
+    });
+  };
+
+  const openEditWallet = (w) => {
+    setError('');
+    const accessMap = {};
+    (w.members || []).forEach(m => { accessMap[m.user_id] = m.role; });
+    if (!w.is_shared && w.user_id && Object.keys(accessMap).length === 0) {
+      accessMap[w.user_id] = 'edit';
+    }
+    const firstEditMember = (w.members || []).find(m => m.role === 'edit') || (w.members || [])[0];
+    setWalletModal({
+      mode: 'edit',
+      id: w.id,
+      isShared: Boolean(w.is_shared),
+      ownerId: w.user_id ? String(w.user_id) : (firstEditMember ? String(firstEditMember.user_id) : (users[0]?.id ? String(users[0].id) : '')),
+      label: w.label,
+      name: w.name,
+      nameEdited: true,
+      initialBalanceStr: Number(w.initial_balance || 0) ? Number(w.initial_balance).toLocaleString('id-ID') : '',
+      accessMap,
+    });
+  };
+
+  const toggleMemberAccess = (userId, checked) => {
+    setWalletModal(prev => {
+      const next = { ...prev.accessMap };
+      if (checked) {
+        if (!next[userId]) next[userId] = 'view';
+      } else {
+        delete next[userId];
+      }
+      return { ...prev, accessMap: next };
+    });
+  };
+
+  const setMemberRole = (userId, role) => {
+    setWalletModal(prev => ({
+      ...prev,
+      accessMap: { ...prev.accessMap, [userId]: role }
+    }));
+  };
+
+  const switchWalletType = (isShared) => {
+    setWalletModal(prev => {
+      if (isShared && Object.keys(prev.accessMap || {}).length === 0 && prev.ownerId) {
+        return { ...prev, isShared: true, accessMap: { [Number(prev.ownerId)]: 'edit' } };
+      }
+      if (!isShared && !prev.ownerId) {
+        const firstUid = Object.keys(prev.accessMap || {})[0] || users[0]?.id || '';
+        return { ...prev, isShared: false, ownerId: String(firstUid) };
+      }
+      return { ...prev, isShared };
+    });
+  };
+
+  const saveWallet = async () => {
+    if (!walletModal) return;
+    setError('');
+    if (!walletModal.label?.trim()) { setError('Nama dompet wajib diisi'); return; }
+    if (!walletModal.isShared && !walletModal.ownerId) { setError('Pilih pemilik untuk dompet pribadi'); return; }
+
+    const members = Object.entries(walletModal.accessMap || {}).map(([uid, role]) => ({
+      user_id: Number(uid),
+      role,
+    }));
+    const initial_balance = Number((walletModal.initialBalanceStr || '').replace(/\D/g, '') || 0);
+    const payload = {
+      label: walletModal.label.trim(),
+      name: (walletModal.name || '').trim(),
+      initial_balance,
+      is_shared: walletModal.isShared,
+      owner_id: walletModal.isShared ? null : Number(walletModal.ownerId),
+      members,
+    };
+
+    setLoading(true);
+    try {
+      if (walletModal.mode === 'create') {
+        await apiFetch('/admin/wallets', { method: 'POST', body: JSON.stringify(payload) }, token);
+        swalSuccess('Dompet berhasil dibuat');
+      } else {
+        await apiFetch(`/admin/wallets/${walletModal.id}`, { method: 'PUT', body: JSON.stringify(payload) }, token);
+        swalSuccess('Dompet berhasil diperbarui');
+      }
+      setWalletModal(null);
+      await Promise.all([loadAllWallets(), loadUsers()]);
+    } catch(e) { setError(e.message); }
+    finally { setLoading(false); }
+  };
+
+  const deleteWalletAdmin = async (w) => {
+    const r = await swalConfirm(`Hapus dompet "${w.label}"? Semua transaksi dan kategori di dalamnya ikut terhapus.`);
+    if (!r.isConfirmed) return;
+    try {
+      await apiFetch(`/admin/wallets/${w.id}`, { method: 'DELETE' }, token);
+      await Promise.all([loadAllWallets(), loadUsers()]);
+    } catch(e) { setError(e.message); }
+  };
+
+  const viewWalletAdminData = async (w) => {
+    setViewWallet(w);
+    setViewWalletData(null);
+    try {
+      const d = await apiFetch(`/admin/wallets/${w.id}/data`, {}, token);
+      setViewWalletData(d);
+    } catch(e) { setError(e.message); }
+  };
 
   const addUser = async () => {
     if (!form.username||!form.password||!form.display_name) { setError('Semua field wajib diisi'); return; }
@@ -449,6 +590,7 @@ export default function AdminPage() {
         <div style={{display:'flex',borderBottom:'1.5px solid var(--border)'}}>
           {[
             {id:'users', label:'Kelola Pengguna', icon:Users},
+            {id:'wallets', label:'Kelola Dompet', icon:Wallet},
             {id:'add', label:'Tambah Pengguna', icon:UserPlus}
           ].map(({id, label, icon:Icon})=>(
             <button key={id} style={{...s.tabBtn,...(tab===id?s.tabBtnActive:{})}} onClick={()=>setTab(id)}>
@@ -488,6 +630,133 @@ export default function AdminPage() {
               ))}
             </div>
           )}
+
+          {/* KELOLA DOMPET (SEMUA DOMPET LAMA & BARU) */}
+          {tab==='wallets' && (() => {
+            const sharedCount = allWallets.filter(w => w.is_shared).length;
+            const personalCount = allWallets.length - sharedCount;
+            const visibleWallets = allWallets.filter(w => {
+              if (walletFilter === 'shared') return Boolean(w.is_shared);
+              if (walletFilter === 'personal') return !w.is_shared;
+              return true;
+            });
+            return (
+              <div>
+                <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,flexWrap:'wrap',marginBottom:12}}>
+                  <div>
+                    <div style={{fontSize:15,fontWeight:800,color:'var(--text)',display:'flex',alignItems:'center',gap:6}}>
+                      <Wallet size={17} /> Kelola Semua Dompet
+                    </div>
+                    <div style={{fontSize:11,color:'var(--text-sub)',marginTop:2}}>
+                      Ubah dompet lama maupun baru menjadi Dompet Bersama / Pribadi dan atur izin View atau Edit per user
+                    </div>
+                  </div>
+                  <button style={s.btnView} onClick={openCreateWallet}>
+                    <Plus size={14} /> Buat Dompet
+                  </button>
+                </div>
+
+                {/* Filter pills */}
+                <div style={{display:'flex',gap:6,marginBottom:14,flexWrap:'wrap'}}>
+                  {[
+                    { id:'all', label:`Semua (${allWallets.length})` },
+                    { id:'shared', label:`Dompet Bersama (${sharedCount})` },
+                    { id:'personal', label:`Dompet Pribadi (${personalCount})` },
+                  ].map(f => (
+                    <button
+                      key={f.id}
+                      onClick={() => setWalletFilter(f.id)}
+                      style={{
+                        padding:'6px 12px', borderRadius:20, fontSize:11, fontWeight:700, cursor:'pointer',
+                        border: walletFilter === f.id ? '1.5px solid var(--primary)' : '1px solid var(--border)',
+                        background: walletFilter === f.id ? 'var(--primary)' : 'var(--bg-section)',
+                        color: walletFilter === f.id ? '#111' : 'var(--text-sub)',
+                      }}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+
+                {visibleWallets.length === 0 ? (
+                  <div style={{textAlign:'center',padding:'36px 16px',background:'var(--bg-section)',borderRadius:16,border:'1px dashed var(--border)',color:'var(--text-muted)',fontSize:13}}>
+                    <Wallet size={30} style={{margin:'0 auto 8px',opacity:0.4}} />
+                    <div style={{fontWeight:700,color:'var(--text-sub)'}}>Belum ada dompet pada kategori ini</div>
+                  </div>
+                ) : (
+                  visibleWallets.map(w => (
+                    <div key={w.id} style={{...s.userCard, flexDirection:'column', alignItems:'stretch', gap:10}}>
+                      <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:10}}>
+                        <div style={{flex:1}}>
+                          <div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
+                            <span style={{fontWeight:800,fontSize:15,color:'var(--text)'}}>{w.label}</span>
+                            {w.is_shared ? (
+                              <span style={s.sharedBadge}>BERSAMA</span>
+                            ) : (
+                              <span style={s.personalBadge}>PRIBADI</span>
+                            )}
+                          </div>
+                          <div style={{fontSize:11,color:'var(--text-sub)',marginTop:3}}>
+                            ID: {w.name} · Saldo awal: {fRp(w.initial_balance || 0)} · {w.tx_count || 0} transaksi
+                          </div>
+                        </div>
+                        <div style={{display:'flex',gap:6,flexWrap:'wrap',justifyContent:'flex-end'}}>
+                          <button style={s.btnView} onClick={()=>viewWalletAdminData(w)} title="Lihat Data">
+                            <BarChart2 size={14} /> Data
+                          </button>
+                          <button style={s.btnEdit} onClick={()=>openEditWallet(w)} title="Ubah Dompet & Akses">
+                            <Edit3 size={13} /> <span style={{marginLeft:4,fontSize:11,fontWeight:700}}>Ubah / Akses</span>
+                          </button>
+                          <button style={s.btnDel} onClick={()=>deleteWalletAdmin(w)} title="Hapus Dompet">
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div style={{borderTop:'1px solid var(--border)',paddingTop:8}}>
+                        {w.is_shared ? (
+                          <>
+                            <div style={{fontSize:11,fontWeight:700,color:'var(--text-sub)',marginBottom:6}}>
+                              Akses Pengguna ({(w.members || []).length}):
+                            </div>
+                            {(w.members || []).length === 0 ? (
+                              <div style={{fontSize:11,color:'var(--text-muted)',fontStyle:'italic'}}>
+                                Belum ada user yang diberi akses
+                              </div>
+                            ) : (
+                              <div style={{display:'flex',flexWrap:'wrap',gap:6}}>
+                                {w.members.map(m => {
+                                  const isEdit = m.role === 'edit';
+                                  return (
+                                    <span key={m.user_id} style={{
+                                      display:'inline-flex', alignItems:'center', gap:5,
+                                      fontSize:11, fontWeight:700, padding:'4px 10px', borderRadius:20,
+                                      background: isEdit ? 'rgba(34,197,94,0.12)' : 'rgba(59,130,246,0.12)',
+                                      color: isEdit ? '#15803d' : '#1d4ed8',
+                                      border: `1px solid ${isEdit ? 'rgba(34,197,94,0.3)' : 'rgba(59,130,246,0.3)'}`,
+                                    }}>
+                                      {isEdit ? <Edit3 size={11} /> : <Eye size={11} />}
+                                      <span>{m.display_name}</span>
+                                      <span style={{opacity:0.75,fontWeight:600}}>({isEdit ? 'Edit' : 'View'})</span>
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </>
+                        ) : (
+                          <div style={{fontSize:11,color:'var(--text-sub)',display:'flex',alignItems:'center',gap:6}}>
+                            <UserCheck size={13} color="var(--text-muted)" />
+                            <span>Pemilik: <strong>{w.owner_name || '-'}</strong> (@{w.owner_username || '-'})</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            );
+          })()}
 
           {/* TAMBAH USER */}
           {tab==='add' && (
@@ -573,6 +842,246 @@ export default function AdminPage() {
           </div>
         </div>
       )}
+
+      {/* WALLET CREATE / EDIT / ACCESS MODAL */}
+      {walletModal && (
+        <div style={s.overlay} onClick={()=>setWalletModal(null)}>
+          <div style={{...s.modal, maxHeight:'90vh', overflowY:'auto'}} onClick={e=>e.stopPropagation()}>
+            <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:14}}>
+              <span style={{fontWeight:800,fontSize:15,color:'var(--text)',display:'flex',alignItems:'center',gap:6}}>
+                <Wallet size={16} />
+                {walletModal.mode === 'create' ? 'Buat Dompet Baru' : `Ubah Dompet: ${walletModal.label}`}
+              </span>
+              <button style={{background:'none',border:'none',color:'var(--text-muted)',cursor:'pointer'}} onClick={()=>setWalletModal(null)}>
+                <X size={18} />
+              </button>
+            </div>
+
+            <div style={s.fg}>
+              <label style={s.label}>Nama Dompet</label>
+              <input
+                style={s.input}
+                placeholder="contoh: Dompet Keluarga / Kas Kantor"
+                value={walletModal.label}
+                onChange={e => {
+                  const val = e.target.value;
+                  setWalletModal(prev => ({
+                    ...prev,
+                    label: val,
+                    name: prev.nameEdited ? prev.name : val.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')
+                  }));
+                }}
+              />
+            </div>
+
+            <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10,marginBottom:13}}>
+              <div>
+                <label style={s.label}>ID Unik</label>
+                <input
+                  style={s.input}
+                  placeholder="dompet-keluarga"
+                  value={walletModal.name}
+                  onChange={e => setWalletModal({...walletModal, name: e.target.value.toLowerCase().replace(/\s+/g,'-'), nameEdited: true})}
+                />
+              </div>
+              <div>
+                <label style={s.label}>Saldo Awal (Rp)</label>
+                <input
+                  style={s.input}
+                  placeholder="0"
+                  inputMode="numeric"
+                  value={walletModal.initialBalanceStr}
+                  onChange={e => setWalletModal({...walletModal, initialBalanceStr: fmtAmt(e.target.value)})}
+                />
+              </div>
+            </div>
+
+            {/* TIPE DOMPET TOGGLE */}
+            <div style={s.fg}>
+              <label style={s.label}>Tipe Dompet</label>
+              <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8}}>
+                <button
+                  type="button"
+                  onClick={() => switchWalletType(false)}
+                  style={{
+                    padding:'10px 12px', borderRadius:12, cursor:'pointer', fontSize:12, fontWeight:700,
+                    display:'flex', alignItems:'center', justifyContent:'center', gap:6,
+                    border: !walletModal.isShared ? '2px solid var(--primary)' : '1.5px solid var(--border)',
+                    background: !walletModal.isShared ? 'var(--primary-light)' : 'var(--bg-card)',
+                    color: 'var(--text)'
+                  }}
+                >
+                  <Wallet size={14} /> Dompet Pribadi
+                </button>
+                <button
+                  type="button"
+                  onClick={() => switchWalletType(true)}
+                  style={{
+                    padding:'10px 12px', borderRadius:12, cursor:'pointer', fontSize:12, fontWeight:700,
+                    display:'flex', alignItems:'center', justifyContent:'center', gap:6,
+                    border: walletModal.isShared ? '2px solid #2563eb' : '1.5px solid var(--border)',
+                    background: walletModal.isShared ? 'rgba(59,130,246,0.12)' : 'var(--bg-card)',
+                    color: walletModal.isShared ? '#1d4ed8' : 'var(--text)'
+                  }}
+                >
+                  <Users size={14} /> Dompet Bersama
+                </button>
+              </div>
+            </div>
+
+            {!walletModal.isShared ? (
+              <div style={s.fg}>
+                <label style={s.label}>Pemilik Dompet</label>
+                <select
+                  style={s.input}
+                  value={walletModal.ownerId}
+                  onChange={e => setWalletModal({...walletModal, ownerId: e.target.value})}
+                >
+                  {users.map(u => (
+                    <option key={u.id} value={u.id}>
+                      {u.display_name} (@{u.username})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div style={s.fg}>
+                <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
+                  <label style={{...s.label, marginBottom:0}}>Pilih User & Hak Akses</label>
+                  <div style={{display:'flex',gap:6}}>
+                    <button type="button" style={s.miniBtn} onClick={()=>{
+                      const m = {}; users.forEach(u => { m[u.id] = 'view'; });
+                      setWalletModal(prev => ({...prev, accessMap: m}));
+                    }}>Semua View</button>
+                    <button type="button" style={s.miniBtn} onClick={()=>{
+                      const m = {}; users.forEach(u => { m[u.id] = 'edit'; });
+                      setWalletModal(prev => ({...prev, accessMap: m}));
+                    }}>Semua Edit</button>
+                    <button type="button" style={s.miniBtn} onClick={()=>{
+                      setWalletModal(prev => ({...prev, accessMap: {}}));
+                    }}>Reset</button>
+                  </div>
+                </div>
+
+                <div style={{border:'1.5px solid var(--border)',borderRadius:12,overflow:'hidden',background:'var(--bg-card)'}}>
+                  {users.map(u => {
+                    const role = walletModal.accessMap[u.id];
+                    const enabled = Boolean(role);
+                    return (
+                      <div key={u.id} style={{
+                        display:'flex', alignItems:'center', justifyContent:'space-between', gap:10,
+                        padding:'10px 12px', borderBottom:'1px solid var(--row-border)',
+                        background: enabled ? 'var(--bg-section)' : 'transparent'
+                      }}>
+                        <label style={{display:'flex',alignItems:'center',gap:10,cursor:'pointer',flex:1}}>
+                          <input
+                            type="checkbox"
+                            checked={enabled}
+                            onChange={e => toggleMemberAccess(u.id, e.target.checked)}
+                            style={{width:16,height:16,cursor:'pointer'}}
+                          />
+                          <div>
+                            <div style={{fontSize:13,fontWeight:700,color:'var(--text)',display:'flex',alignItems:'center',gap:6}}>
+                              {u.display_name}
+                              {u.is_admin && <span style={s.adminBadge}>ADMIN</span>}
+                            </div>
+                            <div style={{fontSize:11,color:'var(--text-muted)'}}>@{u.username}</div>
+                          </div>
+                        </label>
+
+                        {enabled ? (
+                          <div style={{display:'flex',gap:4,background:'var(--bg-card)',padding:3,borderRadius:10,border:'1px solid var(--border)'}}>
+                            <button
+                              type="button"
+                              onClick={() => setMemberRole(u.id, 'view')}
+                              style={{
+                                padding:'5px 10px', borderRadius:7, border:'none', fontSize:11, fontWeight:700, cursor:'pointer',
+                                display:'flex', alignItems:'center', gap:4,
+                                background: role === 'view' ? 'rgba(59,130,246,0.16)' : 'transparent',
+                                color: role === 'view' ? '#1d4ed8' : 'var(--text-muted)'
+                              }}
+                            >
+                              <Eye size={12} /> View
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setMemberRole(u.id, 'edit')}
+                              style={{
+                                padding:'5px 10px', borderRadius:7, border:'none', fontSize:11, fontWeight:700, cursor:'pointer',
+                                display:'flex', alignItems:'center', gap:4,
+                                background: role === 'edit' ? 'rgba(34,197,94,0.18)' : 'transparent',
+                                color: role === 'edit' ? '#15803d' : 'var(--text-muted)'
+                              }}
+                            >
+                              <Edit3 size={12} /> Edit
+                            </button>
+                          </div>
+                        ) : (
+                          <span style={{fontSize:11,color:'var(--text-muted)'}}>Tidak ada akses</span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <button style={s.btnPrimary} onClick={saveWallet} disabled={loading}>
+              {loading ? 'Menyimpan...' : walletModal.mode === 'create' ? 'Buat Dompet' : 'Simpan Perubahan'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* VIEW WALLET DATA MODAL */}
+      {viewWallet && (
+        <div style={s.overlay} onClick={()=>{setViewWallet(null);setViewWalletData(null);}}>
+          <div style={{...s.modal,maxHeight:'90vh',overflowY:'auto'}} onClick={e=>e.stopPropagation()}>
+            <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:14}}>
+              <div>
+                <span style={{fontWeight:800,fontSize:15,color:'var(--text)',display:'flex',alignItems:'center',gap:6}}>
+                  <Wallet size={16} /> {viewWallet.label}
+                </span>
+                <div style={{fontSize:11,color:'var(--text-sub)',marginTop:2}}>
+                  {viewWallet.is_shared ? 'Laporan Dompet Bersama' : `Laporan Dompet Pribadi · ${viewWallet.owner_name || ''}`}
+                </div>
+              </div>
+              <button style={{background:'none',border:'none',color:'var(--text-muted)',cursor:'pointer'}} onClick={()=>{setViewWallet(null);setViewWalletData(null);}}>
+                <X size={18} />
+              </button>
+            </div>
+            {!viewWalletData && <div style={{textAlign:'center',color:'var(--text-muted)',padding:40}}>Memuat data...</div>}
+            {viewWalletData && (
+              <>
+                <AdminBulanan transactions={viewWalletData.transactions} wallets={viewWalletData.wallets} allData={{}} />
+                {viewWalletData.transactions?.length > 0 && (
+                  <div style={{marginTop:14,border:'1px solid var(--border)',borderRadius:14,padding:12,background:'var(--bg-card)'}}>
+                    <div style={{fontWeight:700,fontSize:13,marginBottom:8,color:'var(--text)'}}>
+                      Transaksi Terbaru ({viewWalletData.transactions.length})
+                    </div>
+                    {viewWalletData.transactions.slice(0, 20).map(t => (
+                      <div key={t.id} style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'7px 0',borderBottom:'1px solid var(--row-border)',fontSize:12,gap:8}}>
+                        <div style={{flex:1,minWidth:0}}>
+                          <div style={{fontWeight:600,color:'var(--text)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>
+                            {t.sub_category_name || t.category_name || 'Lainnya'}{t.remark ? ` · ${t.remark}` : ''}
+                          </div>
+                          <div style={{fontSize:10,color:'var(--text-muted)'}}>
+                            {String(t.date).slice(0,10)}
+                            {t.updated_by_name ? ` · Update: ${t.updated_by_name}` : ''}
+                          </div>
+                        </div>
+                        <span style={{fontWeight:700,color:t.type==='income'?'#22c55e':'#ef4444',whiteSpace:'nowrap'}}>
+                          {t.type==='income'?'+':'−'} {fRp(t.amount)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -585,6 +1094,9 @@ const s = {
   tabBtnActive:{color:'var(--text)',borderBottomColor:'var(--primary)'},
   userCard:    {display:'flex',justifyContent:'space-between',alignItems:'center',padding:'14px 16px',border:'1.5px solid var(--border)',borderRadius:14,marginBottom:10,gap:12,background:'var(--bg-card)'},
   adminBadge:  {background:'rgba(245,158,11,0.15)',color:'#d97706',fontSize:10,fontWeight:800,padding:'2px 8px',borderRadius:20,border:'1px solid rgba(245,158,11,0.3)'},
+  sharedBadge: {background:'rgba(59,130,246,0.14)',color:'#2563eb',fontSize:10,fontWeight:800,padding:'2px 8px',borderRadius:20,border:'1px solid rgba(59,130,246,0.3)'},
+  personalBadge:{background:'var(--bg-section)',color:'var(--text-sub)',fontSize:10,fontWeight:800,padding:'2px 8px',borderRadius:20,border:'1px solid var(--border)'},
+  miniBtn:     {background:'var(--bg-section)',color:'var(--text-sub)',border:'1px solid var(--border)',padding:'3px 8px',borderRadius:7,fontSize:10,fontWeight:700,cursor:'pointer'},
   btnView:     {background:'var(--primary)',color:'#111',border:'none',padding:'6px 12px',borderRadius:8,fontSize:12,fontWeight:700,cursor:'pointer',display:'flex',alignItems:'center',gap:4},
   btnEdit:     {background:'var(--bg-section)',color:'var(--text)',border:'1px solid var(--border)',padding:'6px 10px',borderRadius:8,fontSize:12,cursor:'pointer',display:'flex',alignItems:'center'},
   btnDel:      {background:'#fee2e2',color:'#dc2626',border:'none',padding:'6px 10px',borderRadius:8,fontSize:12,cursor:'pointer',display:'flex',alignItems:'center'},

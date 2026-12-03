@@ -13,10 +13,25 @@ import {
   Trash2, 
   X,
   Loader2,
-  Inbox
+  Inbox,
+  UserCheck,
+  Paperclip
 } from 'lucide-react';
 
-export default function Riwayat({ data, token, wallet, onRefresh, onEdit, onDuplicate }) {
+function formatUpdateTime(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+export default function Riwayat({ data, token, wallet, canEdit = true, onRefresh, onEdit, onDuplicate }) {
+  const allowEdit = canEdit && wallet?.access_role !== 'view';
   const [month,    setMonth]    = useState(NOW.getMonth());
   const [year,     setYear]     = useState(NOW.getFullYear());
   const [search,   setSearch]   = useState('');
@@ -45,7 +60,7 @@ export default function Riwayat({ data, token, wallet, onRefresh, onEdit, onDupl
     ? txsInMonth
     : allTxs.filter(t => {
         const q = search.toLowerCase();
-        return [t.sub_category_name, t.category_name, t.remark, t.date, String(t.amount)]
+        return [t.sub_category_name, t.category_name, t.remark, t.date, String(t.amount), t.updated_by_name, t.created_by_name]
           .some(v => (v||'').toLowerCase().includes(q));
       });
 
@@ -139,6 +154,12 @@ export default function Riwayat({ data, token, wallet, onRefresh, onEdit, onDupl
         const dateObj = new Date(t.date);
         const day     = dateObj.getDate();
         const mon     = MONTHS[dateObj.getMonth()].slice(0,3);
+        const updaterName = t.updated_by_name || t.created_by_name;
+        const wasEdited = Boolean(
+          t.updated_at && t.created_at &&
+          (new Date(t.updated_at).getTime() - new Date(t.created_at).getTime() > 2000)
+        );
+        const timeStr = formatUpdateTime(t.updated_at || t.created_at);
         return (
           <div key={t.id} style={s.txItem}>
             {/* DATE BADGE */}
@@ -156,6 +177,28 @@ export default function Riwayat({ data, token, wallet, onRefresh, onEdit, onDupl
                 {t.category_name}
                 {t.remark && t.remark!==display ? ' · '+t.remark : ''}
               </div>
+              {(updaterName || t.file_path) && (
+                <div style={{display:'flex',alignItems:'center',flexWrap:'wrap',gap:8,marginTop:4}}>
+                  {updaterName && (
+                    <span style={{fontSize:10,color:'var(--text-muted)',display:'inline-flex',alignItems:'center',gap:3}}>
+                      <UserCheck size={11} />
+                      {wasEdited ? `Diupdate: ${updaterName}` : `Oleh: ${updaterName}`}
+                      {timeStr ? ` · ${timeStr}` : ''}
+                    </span>
+                  )}
+                  {t.file_path && (
+                    <a
+                      href={t.file_path}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{fontSize:10,color:'var(--primary)',fontWeight:700,display:'inline-flex',alignItems:'center',gap:3,textDecoration:'none'}}
+                      title={t.file_name || 'Lihat Lampiran'}
+                    >
+                      <Paperclip size={11} /> Lampiran
+                    </a>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* AMOUNT + ACTIONS */}
@@ -163,17 +206,19 @@ export default function Riwayat({ data, token, wallet, onRefresh, onEdit, onDupl
               <span style={{fontWeight:800,fontSize:14,color:accentColor,whiteSpace:'nowrap'}}>
                 {isInc?'+':'−'} {fRp(t.amount)}
               </span>
-              <div style={{display:'flex',gap:6,marginTop:4}}>
-                <button style={s.dupBtn} onClick={()=>onDuplicate(t)} title="Salin / Buat Transaksi Serupa">
-                  <Copy size={13} />
-                </button>
-                <button style={s.editBtn} onClick={()=>onEdit(t)} title="Edit Transaksi">
-                  <Edit3 size={13} />
-                </button>
-                <button style={s.delBtn}  onClick={()=>deleteTx(t.id)} disabled={deleting===t.id} title="Hapus Transaksi">
-                  {deleting===t.id ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
-                </button>
-              </div>
+              {allowEdit && (
+                <div style={{display:'flex',gap:6,marginTop:4}}>
+                  <button style={s.dupBtn} onClick={()=>onDuplicate(t)} title="Salin / Buat Transaksi Serupa">
+                    <Copy size={13} />
+                  </button>
+                  <button style={s.editBtn} onClick={()=>onEdit(t)} title="Edit Transaksi">
+                    <Edit3 size={13} />
+                  </button>
+                  <button style={s.delBtn}  onClick={()=>deleteTx(t.id)} disabled={deleting===t.id} title="Hapus Transaksi">
+                    {deleting===t.id ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         );

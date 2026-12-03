@@ -12,7 +12,8 @@ import {
   ArrowDownLeft, 
   ArrowUpRight,
   Clock,
-  Sparkles
+  Sparkles,
+  Eye
 } from 'lucide-react';
 
 function today() {
@@ -20,7 +21,8 @@ function today() {
   return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
 }
 
-export default function TransaksiCepat({ token, wallet, data, onRefresh }) {
+export default function TransaksiCepat({ token, wallet, canEdit = true, data, onRefresh }) {
+  const allowEdit = canEdit && wallet?.access_role !== 'view';
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -181,12 +183,19 @@ export default function TransaksiCepat({ token, wallet, data, onRefresh }) {
           </h3>
           <p style={{ fontSize: 12, color: 'var(--text-sub)' }}>Catat pengeluaran rutin hanya dalam 2-klik</p>
         </div>
-        {!showAddForm && (
+        {!showAddForm && allowEdit && (
           <button style={s.btnNew} onClick={() => setShowAddForm(true)}>
             <Plus size={14} /> Baru
           </button>
         )}
       </div>
+
+      {!allowEdit && (
+        <div style={{display:'flex',alignItems:'center',gap:8,padding:'10px 14px',borderRadius:12,background:'rgba(59,130,246,0.1)',color:'#1d4ed8',border:'1px solid rgba(59,130,246,0.25)',fontSize:12,fontWeight:600,marginBottom:14}}>
+          <Eye size={15} />
+          <span>Mode Lihat Saja — Anda tidak dapat menggunakan atau mengubah template transaksi pada dompet ini.</span>
+        </div>
+      )}
 
       {error && <div style={s.err}>{error}</div>}
 
@@ -291,20 +300,24 @@ export default function TransaksiCepat({ token, wallet, data, onRefresh }) {
                       <div style={{ ...s.itemAmount, color: Number(t.amount) > 0 ? (t.type === 'income' ? '#22c55e' : '#ef4444') : 'var(--text-sub)' }}>
                         {Number(t.amount) > 0 ? `${t.type === 'income' ? '+' : '-'} ${fRp(t.amount)}` : 'Nominal Bebas'}
                       </div>
-                      <div style={{ display: 'flex', gap: 6, marginTop: 6, justifyContent: 'flex-end' }}>
-                        <button style={s.iconEditBtn} onClick={() => openEdit(t)} title="Edit Template">
-                          <Edit3 size={13} />
-                        </button>
-                        <button style={s.iconDelBtn} onClick={() => deleteTemplate(t.id)} title="Hapus Template">
-                          <Trash2 size={13} />
-                        </button>
-                      </div>
+                      {allowEdit && (
+                        <div style={{ display: 'flex', gap: 6, marginTop: 6, justifyContent: 'flex-end' }}>
+                          <button style={s.iconEditBtn} onClick={() => openEdit(t)} title="Edit Template">
+                            <Edit3 size={13} />
+                          </button>
+                          <button style={s.iconDelBtn} onClick={() => deleteTemplate(t.id)} title="Hapus Template">
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                   
-                  <button style={s.btnRecord} onClick={() => { setActiveTemplateForRecord(t); setRecordDate(today()); }}>
-                    <Calendar size={14} /> Catat Sekarang
-                  </button>
+                  {allowEdit && (
+                    <button style={s.btnRecord} onClick={() => { setActiveTemplateForRecord(t); setRecordDate(today()); }}>
+                      <Calendar size={14} /> Catat Sekarang
+                    </button>
+                  )}
                 </div>
               ))}
             </div>

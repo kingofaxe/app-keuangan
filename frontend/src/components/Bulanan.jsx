@@ -194,7 +194,10 @@ function CatList({ label, map, txsMap, total, type }) {
                         <span style={{color:'var(--text)', fontWeight:600, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap'}}>
                           {t.sub_category_name ? `${t.sub_category_name} - ` : ''}{t.remark || 'Tanpa catatan'}
                         </span>
-                        <span style={{fontSize:10, color:'var(--text-muted)'}}>{dateStr}</span>
+                        <span style={{fontSize:10, color:'var(--text-muted)'}}>
+                          {dateStr}
+                          {(t.updated_by_name || t.created_by_name) ? ` · ${t.updated_by_name || t.created_by_name}` : ''}
+                        </span>
                       </div>
                       <span style={{fontWeight:700, color: accentColor}}>{fRp(t.amount)}</span>
                     </div>

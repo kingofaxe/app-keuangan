@@ -13,10 +13,13 @@ import {
   Loader2, 
   Sparkles,
   Zap,
-  BookmarkPlus
+  BookmarkPlus,
+  Eye,
+  UserCheck
 } from 'lucide-react';
 
-export default function TambahForm({ data, token, wallet, editTx, onRefresh, onDone }) {
+export default function TambahForm({ data, token, wallet, editTx, canEdit = true, onRefresh, onDone }) {
+  const allowEdit = canEdit && wallet?.access_role !== 'view';
   const isEdit = !!(editTx && editTx.id);
   const [amount,   setAmount]   = useState('');
   const [catId,    setCatId]    = useState('');
@@ -220,12 +223,46 @@ export default function TambahForm({ data, token, wallet, editTx, onRefresh, onD
   const expCats = data.categories.filter(c=>c.type==='expense');
   const hasFile = isEdit && editTx?.file_path;
 
+  if (!allowEdit) {
+    return (
+      <div style={{...s.card, textAlign:'center', padding:'36px 20px'}}>
+        <div style={{width:48,height:48,borderRadius:'50%',background:'rgba(59,130,246,0.12)',color:'#1d4ed8',display:'flex',alignItems:'center',justifyContent:'center',margin:'0 auto 12px'}}>
+          <Eye size={22} />
+        </div>
+        <div style={{fontSize:15,fontWeight:800,color:'var(--text)',marginBottom:6}}>Mode Lihat Saja (View Only)</div>
+        <div style={{fontSize:12,color:'var(--text-sub)',lineHeight:1.5}}>
+          Anda hanya memiliki akses melihat untuk dompet <strong>{wallet?.label}</strong>. Hubungi Admin jika Anda memerlukan akses untuk menambah atau mengedit transaksi.
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div style={isEdit?{}:s.card}>
       {!isEdit && (
         <h3 style={{marginBottom:14,fontSize:15,fontWeight:800,display:'flex',alignItems:'center',gap:8}}>
           <PlusCircle size={18} /> Tambah Transaksi
         </h3>
+      )}
+
+      {isEdit && (editTx?.updated_by_name || editTx?.created_by_name) && (
+        <div style={{background:'var(--bg-section)',border:'1px solid var(--border)',borderRadius:12,padding:'9px 12px',marginBottom:14,fontSize:11,color:'var(--text-sub)',display:'flex',flexDirection:'column',gap:3}}>
+          {editTx.created_by_name && (
+            <div style={{display:'flex',alignItems:'center',gap:6}}>
+              <UserCheck size={12} color="var(--text-muted)" />
+              <span>Dibuat oleh: <strong>{editTx.created_by_name}</strong></span>
+            </div>
+          )}
+          {editTx.updated_by_name && (
+            <div style={{display:'flex',alignItems:'center',gap:6}}>
+              <UserCheck size={12} color="var(--primary)" />
+              <span>
+                Terakhir diupdate: <strong>{editTx.updated_by_name}</strong>
+                {editTx.updated_at ? ` · ${new Date(editTx.updated_at).toLocaleString('id-ID', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' })}` : ''}
+              </span>
+            </div>
+          )}
+        </div>
       )}
       
       {!isEdit && templates.length > 0 && (

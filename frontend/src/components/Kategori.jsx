@@ -1,9 +1,10 @@
 import { swalConfirm } from '../swal.js';
 import React, { useState } from 'react';
 import { apiFetch } from '../api';
-import { Tag, Plus, ArrowDownLeft, ArrowUpRight, Check, X, Edit3, Trash2, Loader2 } from 'lucide-react';
+import { Tag, Plus, ArrowDownLeft, ArrowUpRight, Check, X, Edit3, Trash2, Loader2, Eye } from 'lucide-react';
 
-export default function Kategori({ data, token, wallet, onRefresh }) {
+export default function Kategori({ data, token, wallet, canEdit = true, onRefresh }) {
+  const allowEdit = canEdit && wallet?.access_role !== 'view';
   const [newCatName, setNewCatName]   = useState('');
   const [newCatType, setNewCatType]   = useState('expense');
   const [newSubName, setNewSubName]   = useState({});   // catId -> string
@@ -82,24 +83,33 @@ export default function Kategori({ data, token, wallet, onRefresh }) {
 
       {error && <div style={s.err}>{error}</div>}
 
+      {!allowEdit && (
+        <div style={{display:'flex',alignItems:'center',gap:8,padding:'10px 14px',borderRadius:12,background:'rgba(59,130,246,0.1)',color:'#1d4ed8',border:'1px solid rgba(59,130,246,0.25)',fontSize:12,fontWeight:600,marginBottom:14}}>
+          <Eye size={15} />
+          <span>Mode Lihat Saja — Anda tidak memiliki izin untuk mengubah kategori pada dompet ini.</span>
+        </div>
+      )}
+
       {/* TAMBAH KATEGORI BARU */}
-      <div style={s.addCard}>
-        <div style={{fontWeight:700,fontSize:13,marginBottom:12,color:'var(--text)',display:'flex',alignItems:'center',gap:6}}>
-          <Plus size={15} /> Tambah Kategori Baru
+      {allowEdit && (
+        <div style={s.addCard}>
+          <div style={{fontWeight:700,fontSize:13,marginBottom:12,color:'var(--text)',display:'flex',alignItems:'center',gap:6}}>
+            <Plus size={15} /> Tambah Kategori Baru
+          </div>
+          <div style={{display:'flex',gap:8,marginBottom:10}}>
+            <input style={{...s.input,flex:1}} placeholder="Nama kategori" value={newCatName}
+              onChange={e=>setNewCatName(e.target.value)}
+              onKeyDown={e=>e.key==='Enter'&&addCat()}/>
+            <select style={{...s.input,width:140}} value={newCatType} onChange={e=>setNewCatType(e.target.value)}>
+              <option value="expense">Pengeluaran</option>
+              <option value="income">Pemasukan</option>
+            </select>
+          </div>
+          <button style={s.btnAdd} onClick={addCat} disabled={loading || !newCatName.trim()}>
+            {loading ? 'Menyimpan...' : 'Tambah Kategori'}
+          </button>
         </div>
-        <div style={{display:'flex',gap:8,marginBottom:10}}>
-          <input style={{...s.input,flex:1}} placeholder="Nama kategori" value={newCatName}
-            onChange={e=>setNewCatName(e.target.value)}
-            onKeyDown={e=>e.key==='Enter'&&addCat()}/>
-          <select style={{...s.input,width:140}} value={newCatType} onChange={e=>setNewCatType(e.target.value)}>
-            <option value="expense">Pengeluaran</option>
-            <option value="income">Pemasukan</option>
-          </select>
-        </div>
-        <button style={s.btnAdd} onClick={addCat} disabled={loading || !newCatName.trim()}>
-          {loading ? 'Menyimpan...' : 'Tambah Kategori'}
-        </button>
-      </div>
+      )}
 
       {/* LIST KATEGORI */}
       {[
@@ -137,14 +147,16 @@ export default function Kategori({ data, token, wallet, onRefresh }) {
                 ) : (
                   <>
                     <span style={{fontWeight:700,fontSize:14,color:'var(--text)'}}>{cat.name}</span>
-                    <div style={{display:'flex',gap:6}}>
-                      <button style={s.btnEdit} onClick={()=>setEditCat({id:cat.id,name:cat.name,type:cat.type})}>
-                        <Edit3 size={13} />
-                      </button>
-                      <button style={s.btnDel} onClick={()=>deleteCat(cat.id)}>
-                        <Trash2 size={13} />
-                      </button>
-                    </div>
+                    {allowEdit && (
+                      <div style={{display:'flex',gap:6}}>
+                        <button style={s.btnEdit} onClick={()=>setEditCat({id:cat.id,name:cat.name,type:cat.type})}>
+                          <Edit3 size={13} />
+                        </button>
+                        <button style={s.btnDel} onClick={()=>deleteCat(cat.id)}>
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    )}
                   </>
                 )}
               </div>
@@ -168,28 +180,32 @@ export default function Kategori({ data, token, wallet, onRefresh }) {
                     ) : (
                       <>
                         <span style={{fontSize:13,color:'var(--text-sub)'}}>• {sc.name}</span>
-                        <div style={{display:'flex',gap:4}}>
-                          <button style={s.btnEditSm} onClick={()=>setEditSub({id:sc.id,name:sc.name})}>
-                            <Edit3 size={11} />
-                          </button>
-                          <button style={s.btnDelSm} onClick={()=>deleteSub(sc.id)}>
-                            <Trash2 size={11} />
-                          </button>
-                        </div>
+                        {allowEdit && (
+                          <div style={{display:'flex',gap:4}}>
+                            <button style={s.btnEditSm} onClick={()=>setEditSub({id:sc.id,name:sc.name})}>
+                              <Edit3 size={11} />
+                            </button>
+                            <button style={s.btnDelSm} onClick={()=>deleteSub(sc.id)}>
+                              <Trash2 size={11} />
+                            </button>
+                          </div>
+                        )}
                       </>
                     )}
                   </div>
                 ))}
 
                 {/* Tambah sub kategori */}
-                <div style={{display:'flex',gap:6,marginTop:8}}>
-                  <input style={{...s.input,flex:1,padding:'7px 10px',fontSize:12}} placeholder="+ Sub kategori baru"
-                    value={newSubName[cat.id]||''} onChange={e=>setNewSubName(prev=>({...prev,[cat.id]:e.target.value}))}
-                    onKeyDown={e=>e.key==='Enter'&&addSub(cat.id)}/>
-                  <button style={s.btnAddSm} onClick={()=>addSub(cat.id)} disabled={!(newSubName[cat.id]||'').trim()}>
-                    <Plus size={14} />
-                  </button>
-                </div>
+                {allowEdit && (
+                  <div style={{display:'flex',gap:6,marginTop:8}}>
+                    <input style={{...s.input,flex:1,padding:'7px 10px',fontSize:12}} placeholder="+ Sub kategori baru"
+                      value={newSubName[cat.id]||''} onChange={e=>setNewSubName(prev=>({...prev,[cat.id]:e.target.value}))}
+                      onKeyDown={e=>e.key==='Enter'&&addSub(cat.id)}/>
+                    <button style={s.btnAddSm} onClick={()=>addSub(cat.id)} disabled={!(newSubName[cat.id]||'').trim()}>
+                      <Plus size={14} />
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           ))}
