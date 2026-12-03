@@ -87,8 +87,13 @@ export default function MainPage() {
   };
 
   const [prefs,      setPrefs]      = useState({
-    menuOrder: DEFAULT_ORDER, hiddenSections:[], tabInCats:[], tabOutCats:[]
+    menuOrder: DEFAULT_ORDER, hiddenSections:[], tabInCats:[], tabOutCats:[], saldoWallets: null, tabWallets: null
   });
+
+  const handlePrefsChange = useCallback((p) => {
+    const merged = [...(p.menuOrder || DEFAULT_ORDER), ...DEFAULT_ORDER.filter(id => !(p.menuOrder || []).includes(id))];
+    setPrefs(prev => ({ ...prev, ...p, menuOrder: merged }));
+  }, []);
 
   const loadWallets = useCallback(async () => {
     try {
@@ -373,8 +378,8 @@ export default function MainPage() {
         <div style={st.content}>
           {section==='dashboard' && <Dashboard    data={activeData}/>}
           {section==='mingguan'  && <Mingguan     data={activeData}/>}
-          {section==='real'      && <DashboardReal token={token} wallets={wallets} allData={allData} prefs={prefs}/>}
-          {section==='tabungan'  && <Tabungan     wallets={wallets} allData={allData} prefs={prefs}/>}
+          {section==='real'      && <DashboardReal token={token} wallets={wallets} allData={allData} prefs={prefs} onPrefsChange={handlePrefsChange}/>}
+          {section==='tabungan'  && <Tabungan     token={token} wallets={wallets} allData={allData} prefs={prefs} onPrefsChange={handlePrefsChange}/>}
           {section==='bulanan'   && <Bulanan      data={activeData}/>}
           {section==='perbandingan' && <ComparisonView token={token} wallet={wallet}/>}
           {section==='riwayat'   && <Riwayat      data={activeData} token={token} wallet={wallet} canEdit={canEditWallet} onRefresh={refresh} onEdit={tx => canEditWallet && setEditTx(tx)} onDuplicate={tx => canEditWallet && handleDuplicate(tx)}/>}
@@ -382,10 +387,7 @@ export default function MainPage() {
           {section==='cepat'     && <TransaksiCepat token={token} wallet={wallet} canEdit={canEditWallet} data={activeData} onRefresh={refresh}/>}
           {section==='kategori'  && <Kategori     data={activeData} token={token} wallet={wallet} canEdit={canEditWallet} onRefresh={refresh}/>}
           {section==='dompet'    && <Dompet       wallets={wallets} token={token} isAdmin={isAdmin} onRefresh={refreshWallets}/>}
-          {section==='settings'  && <Settings     token={token} allCategories={prefs._allCats||[]} prefs={prefs} onPrefsChange={p=>{
-            const merged = [...(p.menuOrder||DEFAULT_ORDER), ...DEFAULT_ORDER.filter(id=>!(p.menuOrder||[]).includes(id))];
-            setPrefs({...p, menuOrder:merged});
-          }}/>}
+          {section==='settings'  && <Settings     token={token} wallets={wallets} allCategories={prefs._allCats||[]} prefs={prefs} onPrefsChange={handlePrefsChange}/>}
         </div>
       </div>
 

@@ -158,4 +158,16 @@ CREATE TABLE IF NOT EXISTS wallet_access (
 CREATE INDEX IF NOT EXISTS idx_wallet_access_wallet ON wallet_access(wallet_id);
 CREATE INDEX IF NOT EXISTS idx_wallet_access_user   ON wallet_access(user_id);
 
+-- =============================================
+-- SCHEMA v6 ADDITIONS: WALLET FILTER FOR SALDO & TABUNGAN
+-- =============================================
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='user_preferences' AND column_name='saldo_wallets') THEN
+    ALTER TABLE user_preferences ADD COLUMN saldo_wallets TEXT DEFAULT NULL;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='user_preferences' AND column_name='tab_wallets') THEN
+    ALTER TABLE user_preferences ADD COLUMN tab_wallets TEXT DEFAULT NULL;
+  END IF;
+END $$;
+
 

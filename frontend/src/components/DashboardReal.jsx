@@ -16,10 +16,12 @@ import {
   Check, 
   X,
   TrendingUp,
-  TrendingDown
+  TrendingDown,
+  SlidersHorizontal,
+  Users
 } from 'lucide-react';
 
-export default function DashboardReal({ token, wallets, allData, prefs, readOnlyItems }) {
+export default function DashboardReal({ token, wallets, allData, prefs, readOnlyItems, onPrefsChange }) {
   const isReadOnly = readOnlyItems !== undefined;
   const [items,    setItems]    = useState(readOnlyItems || []);
   const [newLabel, setNewLabel] = useState('');
@@ -30,6 +32,8 @@ export default function DashboardReal({ token, wallets, allData, prefs, readOnly
   const [loading,  setLoading]  = useState(false);
   const [error,    setError]    = useState('');
   const [dragIdx,  setDragIdx]  = useState(null);
+  const [showWalletFilter, setShowWalletFilter] = useState(false);
+  const [savingFilter,     setSavingFilter]     = useState(false);
   const dragOver = useRef(null);
 
   useEffect(() => {
@@ -49,6 +53,53 @@ export default function DashboardReal({ token, wallets, allData, prefs, readOnly
     return total;
   };
 
+  const activeSaldoWallets = Array.isArray(prefs?.saldoWallets)
+    ? wallets.filter(w => prefs.saldoWallets.includes(w.id))
+    : wallets;
+  const activeTabWallets = Array.isArray(prefs?.tabWallets)
+    ? wallets.filter(w => prefs.tabWallets.includes(w.id))
+    : wallets;
+
+  const cleanWalletLabel = w => (w.label || '').replace(/^[\uD800-\uDBFF][\uDC00-\uDFFF]|\p{Emoji}\s*/gu, '').trim() || w.name;
+
+  const toggleSaldoWallet = async (walletId) => {
+    if (!token || !onPrefsChange || savingFilter) return;
+    const base = Array.isArray(prefs?.saldoWallets) ? prefs.saldoWallets : wallets.map(w => w.id);
+    const updatedIds = base.includes(walletId) ? base.filter(id => id !== walletId) : [...base, walletId];
+    const nextPrefs = {
+      menuOrder: prefs?.menuOrder || [],
+      hiddenSections: prefs?.hiddenSections || [],
+      tabInCats: prefs?.tabInCats || [],
+      tabOutCats: prefs?.tabOutCats || [],
+      saldoWallets: updatedIds,
+      tabWallets: prefs?.tabWallets ?? null,
+    };
+    setSavingFilter(true);
+    try {
+      await apiFetch('/preferences', { method: 'PUT', body: JSON.stringify(nextPrefs) }, token);
+      onPrefsChange(nextPrefs);
+    } catch(e) { setError(e.message); }
+    finally { setSavingFilter(false); }
+  };
+
+  const resetSaldoWallets = async () => {
+    if (!token || !onPrefsChange || savingFilter) return;
+    const nextPrefs = {
+      menuOrder: prefs?.menuOrder || [],
+      hiddenSections: prefs?.hiddenSections || [],
+      tabInCats: prefs?.tabInCats || [],
+      tabOutCats: prefs?.tabOutCats || [],
+      saldoWallets: null,
+      tabWallets: prefs?.tabWallets ?? null,
+    };
+    setSavingFilter(true);
+    try {
+      await apiFetch('/preferences', { method: 'PUT', body: JSON.stringify(nextPrefs) }, token);
+      onPrefsChange(nextPrefs);
+    } catch(e) { setError(e.message); }
+    finally { setSavingFilter(false); }
+  };
+
   const tabInCats  = prefs?.tabInCats  || [];
   const tabOutCats = prefs?.tabOutCats || [];
   const hasTabConfig = tabInCats.length > 0 || tabOutCats.length > 0;
@@ -56,7 +107,7 @@ export default function DashboardReal({ token, wallets, allData, prefs, readOnly
   const totalTabungan = (() => {
     if (!hasTabConfig) return 0;
     let tin = 0, tout = 0;
-    wallets.forEach(w => {
+    activeTabWallets.forEach(w => {
       (allData[w.id]?.transactions || []).forEach(t => {
         const name = (t.sub_category_name || t.category_name || '').toLowerCase().trim();
         if (tabInCats.some(k  => name === k.toLowerCase().trim())) tin  += Number(t.amount);
@@ -66,7 +117,7 @@ export default function DashboardReal({ token, wallets, allData, prefs, readOnly
     return tin - tout;
   })();
 
-  const totalDompet = wallets.reduce((sum, w) => sum + walletSaldo(w), 0);
+  const totalDompet = activeSaldoWallets.reduce((sum, w) => sum + walletSaldo(w), 0);
   const totalCatatan = totalDompet + (hasTabConfig ? totalTabungan : 0);
 
   const totalAsset      = items.filter(i => i.type==='asset').reduce((s,i) => s+Number(i.amount), 0);
@@ -130,10 +181,76 @@ export default function DashboardReal({ token, wallets, allData, prefs, readOnly
 
   return (
     <div>
-      <h3 style={{marginBottom:4,fontSize:16,color:'var(--text)',fontWeight:800,display:'flex',alignItems:'center',gap:8}}>
-        <Wallet size={18} /> Saldo Real
-      </h3>
-      <p style={{fontSize:12,color:'var(--text-sub)',marginBottom:16}}>Ringkasan keuangan lengkap dari semua sumber</p>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:8,marginBottom:12}}>
+        <div>
+          <h3 style={{marginBottom:4,fontSize:16,color:'var(--text)',fontWeight:800,display:'flex',alignItems:'center',gap:8}}>
+            <Wallet size={18} /> Saldo Real
+          </h3>
+          <p style={{fontSize:12,color:'var(--text-sub)',margin:0}}>
+            Ringkasan keuangan ({activeSaldoWallets.length}/{wallets.length} dompet masuk saldo)
+          </p>
+        </div>
+        {!isReadOnly && token && onPrefsChange && wallets.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowWalletFilter(v => !v)}
+            style={{
+              background: showWalletFilter ? 'var(--primary)' : 'var(--bg-section)',
+              color: showWalletFilter ? '#111' : 'var(--text)',
+              border:'1px solid var(--border)', borderRadius:10, padding:'6px 10px',
+              fontSize:11, fontWeight:700, cursor:'pointer', display:'flex', alignItems:'center', gap:5
+            }}
+          >
+            <SlidersHorizontal size={13} /> Atur Dompet
+          </button>
+        )}
+      </div>
+
+      {!isReadOnly && showWalletFilter && (
+        <div style={{...s.section, marginBottom:14, padding:12}}>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
+            <span style={{fontSize:12,fontWeight:700,color:'var(--text)'}}>Dompet yang Masuk Saldo:</span>
+            <button
+              type="button"
+              onClick={resetSaldoWallets}
+              disabled={savingFilter}
+              style={{
+                fontSize:10, fontWeight:700, padding:'3px 8px', borderRadius:8, cursor:'pointer',
+                border:'1px solid var(--border)',
+                background: prefs?.saldoWallets == null ? 'var(--primary)' : 'var(--bg-card)',
+                color: prefs?.saldoWallets == null ? '#111' : 'var(--text-sub)'
+              }}
+            >
+              Semua Dompet
+            </button>
+          </div>
+          <div style={{display:'flex',flexWrap:'wrap',gap:6}}>
+            {wallets.map(w => {
+              const selected = !Array.isArray(prefs?.saldoWallets) || prefs.saldoWallets.includes(w.id);
+              return (
+                <button
+                  key={`f-saldo-${w.id}`}
+                  type="button"
+                  disabled={savingFilter}
+                  onClick={() => toggleSaldoWallet(w.id)}
+                  style={{
+                    fontSize:11, fontWeight:700, padding:'5px 10px', borderRadius:16, cursor:'pointer',
+                    display:'inline-flex', alignItems:'center', gap:4,
+                    background: selected ? 'var(--primary-light)' : 'var(--bg-card)',
+                    color: selected ? 'var(--text)' : 'var(--text-muted)',
+                    border: `1.5px solid ${selected ? 'var(--primary)' : 'var(--border)'}`,
+                  }}
+                >
+                  {selected && <Check size={12} />}
+                  {w.is_shared && <Users size={11} style={{opacity:0.8}} />}
+                  {cleanWalletLabel(w)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {error && <div style={s.err}>{error}</div>}
 
       {/* ══ PERHITUNGAN TOTAL ══ */}
@@ -148,11 +265,14 @@ export default function DashboardReal({ token, wallets, allData, prefs, readOnly
             <Smartphone size={13} /> Total Catatan
           </div>
           <div style={{fontSize:11,opacity:.85,marginBottom:6,lineHeight:1.6}}>
-            {wallets.map(w=>(
+            {activeSaldoWallets.map(w=>(
               <span key={w.id} style={{marginRight:10,display:'inline-block'}}>
-                {(w.label || '').replace(/^[\uD800-\uDBFF][\uDC00-\uDFFF]|\p{Emoji}\s*/gu, '').trim()}: <span style={{color:walletSaldo(w)>=0?'#86efac':'#fca5a5',fontWeight:600}}>{fRp(walletSaldo(w))}</span>
+                {cleanWalletLabel(w)}: <span style={{color:walletSaldo(w)>=0?'#86efac':'#fca5a5',fontWeight:600}}>{fRp(walletSaldo(w))}</span>
               </span>
             ))}
+            {activeSaldoWallets.length === 0 && (
+              <span style={{marginRight:10,opacity:.7}}>Belum ada dompet dipilih</span>
+            )}
             {hasTabConfig && (
               <span style={{display:'inline-block'}}>
                 Tabungan: <span style={{color:'#93c5fd',fontWeight:600}}>{fRp(totalTabungan)}</span>
@@ -205,9 +325,9 @@ export default function DashboardReal({ token, wallets, allData, prefs, readOnly
         <div style={s.secTitle}>
           <Smartphone size={15} color="var(--primary)" /> Total dari Catatan App
         </div>
-        {wallets.map(w => {
+        {activeSaldoWallets.map(w => {
           const sd = walletSaldo(w);
-          const cleanName = (w.label || '').replace(/^[\uD800-\uDBFF][\uDC00-\uDFFF]|\p{Emoji}\s*/gu, '').trim();
+          const cleanName = cleanWalletLabel(w);
           return (
             <div key={w.id} style={s.row}>
               <span style={{fontSize:13}}>{cleanName}</span>
@@ -215,6 +335,9 @@ export default function DashboardReal({ token, wallets, allData, prefs, readOnly
             </div>
           );
         })}
+        {activeSaldoWallets.length === 0 && (
+          <div style={{fontSize:12,color:'var(--text-muted)',padding:'8px 4px'}}>Belum ada dompet dipilih untuk Saldo</div>
+        )}
         {hasTabConfig && (
           <div style={{...s.row,background:'rgba(34,197,94,0.06)',borderRadius:12,padding:'8px 12px',margin:'6px 0',border:'1px solid rgba(34,197,94,0.15)'}}>
             <span style={{fontSize:13,color:'var(--text)',fontWeight:600,display:'flex',alignItems:'center',gap:6}}>

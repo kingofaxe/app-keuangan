@@ -23,7 +23,8 @@ import {
   Lock,
   Trash2,
   X,
-  TrendingUp
+  TrendingUp,
+  Users
 } from 'lucide-react';
 
 const MENU_DEFS = {
@@ -42,7 +43,7 @@ const MENU_DEFS = {
 };
 const NON_HIDEABLE = ['tambah','settings'];
 
-export default function Settings({ token, allCategories, prefs, onPrefsChange }) {
+export default function Settings({ token, wallets = [], allCategories, prefs, onPrefsChange }) {
   const [saving,  setSaving]  = useState(false);
   const [msg,     setMsg]     = useState('');
   const [dragIdx, setDragIdx] = useState(null);
@@ -134,6 +135,8 @@ export default function Settings({ token, allCategories, prefs, onPrefsChange })
   const hiddenSections = prefs?.hiddenSections || [];
   const tabInCats      = prefs?.tabInCats      || [];
   const tabOutCats     = prefs?.tabOutCats     || [];
+  const saldoWallets   = prefs?.saldoWallets   ?? null;
+  const tabWallets     = prefs?.tabWallets     ?? null;
 
   const savePrefs = async (updated) => {
     setSaving(true); setMsg('');
@@ -146,6 +149,16 @@ export default function Settings({ token, allCategories, prefs, onPrefsChange })
     finally { setSaving(false); }
   };
 
+  const updatePrefs = (patch) => savePrefs({
+    menuOrder,
+    hiddenSections,
+    tabInCats,
+    tabOutCats,
+    saldoWallets,
+    tabWallets,
+    ...patch,
+  });
+
   // Drag & drop menu
   const onDragStart = i => setDragIdx(i);
   const onDragEnter = i => { dragOver.current = i; };
@@ -156,7 +169,7 @@ export default function Settings({ token, allCategories, prefs, onPrefsChange })
     const newOrder = [...menuOrder];
     const [moved]  = newOrder.splice(from, 1);
     newOrder.splice(to, 0, moved);
-    savePrefs({ menuOrder:newOrder, hiddenSections, tabInCats, tabOutCats });
+    updatePrefs({ menuOrder: newOrder });
   };
 
   const toggleHidden = id => {
@@ -164,19 +177,27 @@ export default function Settings({ token, allCategories, prefs, onPrefsChange })
     const updated = hiddenSections.includes(id)
       ? hiddenSections.filter(x=>x!==id)
       : [...hiddenSections, id];
-    savePrefs({ menuOrder, hiddenSections:updated, tabInCats, tabOutCats });
+    updatePrefs({ hiddenSections: updated });
   };
 
   // Toggle kategori tabungan - multi select
   const toggleTabCat = (name, key) => {
     const list    = key==='tabInCats' ? tabInCats : tabOutCats;
     const updated = list.includes(name) ? list.filter(x=>x!==name) : [...list, name];
-    savePrefs({
-      menuOrder, hiddenSections,
-      tabInCats:  key==='tabInCats'  ? updated : tabInCats,
-      tabOutCats: key==='tabOutCats' ? updated : tabOutCats,
-    });
+    updatePrefs({ [key]: updated });
   };
+
+  // Toggle dompet untuk Saldo Real / Tabungan
+  const toggleWalletPref = (walletId, key) => {
+    const cur = key === 'saldoWallets' ? saldoWallets : tabWallets;
+    const baseList = Array.isArray(cur) ? cur : wallets.map(w => w.id);
+    const updated = baseList.includes(walletId)
+      ? baseList.filter(id => id !== walletId)
+      : [...baseList, walletId];
+    updatePrefs({ [key]: updated });
+  };
+
+  const cleanWalletLabel = w => (w.label || '').replace(/^[\uD800-\uDBFF][\uDC00-\uDFFF]|\p{Emoji}\s*/gu, '').trim() || w.name;
 
   const incCats = allCategories.filter(c => c.type==='income');
   const expCats = allCategories.filter(c => c.type==='expense');
@@ -255,14 +276,112 @@ export default function Settings({ token, allCategories, prefs, onPrefsChange })
         })}
       </div>
 
-      {/* KATEGORI TABUNGAN */}
+      {/* DOMPET UNTUK SALDO REAL */}
+      {wallets.length > 0 && (
+        <div style={s.section}>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,marginBottom:6}}>
+            <div style={{...s.secTitle, marginBottom:0, display:'flex', alignItems:'center', gap:6}}>
+              <Wallet size={16} /> Dompet Masuk Saldo Real
+            </div>
+            <button
+              type="button"
+              onClick={() => updatePrefs({ saldoWallets: null })}
+              style={{
+                fontSize:11, fontWeight:700, padding:'4px 10px', borderRadius:10, cursor:'pointer',
+                border:'1px solid var(--border)',
+                background: saldoWallets === null ? 'var(--primary)' : 'var(--bg-card)',
+                color: saldoWallets === null ? '#111' : 'var(--text-sub)'
+              }}
+            >
+              Semua Dompet
+            </button>
+          </div>
+          <div style={{fontSize:12,color:'var(--text-sub)',marginBottom:12}}>
+            Pilih dompet mana saja yang dihitung ke dalam total catatan di menu <strong>Saldo</strong>.
+            {' '}({Array.isArray(saldoWallets) ? `${wallets.filter(w=>saldoWallets.includes(w.id)).length}/${wallets.length} dipilih` : 'Semua dompet aktif'})
+          </div>
+          <div style={s.dropGrid}>
+            {wallets.map(w => {
+              const selected = !Array.isArray(saldoWallets) || saldoWallets.includes(w.id);
+              return (
+                <button
+                  key={`saldo-${w.id}`}
+                  type="button"
+                  onClick={() => toggleWalletPref(w.id, 'saldoWallets')}
+                  style={{
+                    ...s.catChip,
+                    background: selected ? 'var(--primary-light)' : 'var(--bg-card)',
+                    color: selected ? 'var(--text)' : 'var(--text-muted)',
+                    border: `1.5px solid ${selected ? 'var(--primary)' : 'var(--border)'}`,
+                  }}
+                >
+                  {selected && <Check size={13} style={{marginRight:4}} />}
+                  {w.is_shared && <Users size={12} style={{marginRight:4, opacity:0.8}} />}
+                  {cleanWalletLabel(w)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* KATEGORI & DOMPET TABUNGAN */}
       <div style={s.section}>
-        <div style={s.secTitle}>
-          <Landmark size={16} /> Kategori Tabungan
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,marginBottom:6}}>
+          <div style={{...s.secTitle, marginBottom:0, display:'flex', alignItems:'center', gap:6}}>
+            <Landmark size={16} /> Pengaturan Tabungan
+          </div>
+          {wallets.length > 0 && (
+            <button
+              type="button"
+              onClick={() => updatePrefs({ tabWallets: null })}
+              style={{
+                fontSize:11, fontWeight:700, padding:'4px 10px', borderRadius:10, cursor:'pointer',
+                border:'1px solid var(--border)',
+                background: tabWallets === null ? 'var(--primary)' : 'var(--bg-card)',
+                color: tabWallets === null ? '#111' : 'var(--text-sub)'
+              }}
+            >
+              Semua Dompet
+            </button>
+          )}
         </div>
         <div style={{fontSize:12,color:'var(--text-sub)',marginBottom:14}}>
-          Pilih kategori yang dihitung sebagai transaksi masuk/keluar tabungan.
+          Pilih dompet dan kategori yang dihitung sebagai transaksi masuk/keluar tabungan.
         </div>
+
+        {wallets.length > 0 && (
+          <div style={{marginBottom:16}}>
+            <div style={s.tabLabel}>
+              <Wallet size={14} color="var(--primary)" /> Dompet Masuk Tabungan
+              <span style={{fontSize:11,fontWeight:400,color:'var(--text-sub)',marginLeft:8}}>
+                ({Array.isArray(tabWallets) ? `${wallets.filter(w=>tabWallets.includes(w.id)).length}/${wallets.length} dipilih` : 'Semua dompet'})
+              </span>
+            </div>
+            <div style={s.dropGrid}>
+              {wallets.map(w => {
+                const selected = !Array.isArray(tabWallets) || tabWallets.includes(w.id);
+                return (
+                  <button
+                    key={`tabw-${w.id}`}
+                    type="button"
+                    onClick={() => toggleWalletPref(w.id, 'tabWallets')}
+                    style={{
+                      ...s.catChip,
+                      background: selected ? 'var(--primary-light)' : 'var(--bg-card)',
+                      color: selected ? 'var(--text)' : 'var(--text-muted)',
+                      border: `1.5px solid ${selected ? 'var(--primary)' : 'var(--border)'}`,
+                    }}
+                  >
+                    {selected && <Check size={13} style={{marginRight:4}} />}
+                    {w.is_shared && <Users size={12} style={{marginRight:4, opacity:0.8}} />}
+                    {cleanWalletLabel(w)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {allCategories.length === 0 && (
           <div style={{textAlign:'center',color:'var(--text-muted)',fontSize:13,padding:16,background:'var(--bg-card)',borderRadius:12}}>

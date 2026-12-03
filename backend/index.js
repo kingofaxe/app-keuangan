@@ -1,19 +1,19 @@
 require('dotenv').config();
 const express = require('express');
-const cors    = require('cors');
-const bcrypt  = require('bcryptjs');
-const jwt     = require('jsonwebtoken');
-const multer  = require('multer');
-const path    = require('path');
-const fs      = require('fs');
+const cors = require('cors');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const multer = require('multer');
+const path = require('path');
+const fs = require('fs');
 const { Pool } = require('pg');
 
-const app  = express();
+const app = express();
 const pool = new Pool({
-  host:     process.env.DB_HOST     || 'db',
-  port:     process.env.DB_PORT     || 5432,
-  database: process.env.DB_NAME     || 'catatan',
-  user:     process.env.DB_USER     || 'postgres',
+  host: process.env.DB_HOST || 'db',
+  port: process.env.DB_PORT || 5432,
+  database: process.env.DB_NAME || 'catatan',
+  user: process.env.DB_USER || 'postgres',
   password: process.env.DB_PASSWORD || 'postgres',
 });
 
@@ -29,13 +29,13 @@ app.use('/uploads', express.static(UPLOAD_DIR));
 // ─── MULTER ───────────────────────────────────
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, UPLOAD_DIR),
-  filename:    (req, file, cb) => cb(null, Date.now() + '-' + Math.round(Math.random()*1e6) + path.extname(file.originalname))
+  filename: (req, file, cb) => cb(null, Date.now() + '-' + Math.round(Math.random() * 1e6) + path.extname(file.originalname))
 });
 const upload = multer({
   storage,
   limits: { fileSize: 10 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
-    const ok = ['image/jpeg','image/png','image/jpg','application/pdf'];
+    const ok = ['image/jpeg', 'image/png', 'image/jpg', 'application/pdf'];
     ok.includes(file.mimetype) ? cb(null, true) : cb(new Error('Format tidak didukung'));
   }
 });
@@ -85,7 +85,7 @@ app.post('/api/login', async (req, res) => {
       JWT_SECRET, { expiresIn: '30d' }
     );
     res.json({ token, displayName: u.display_name, isAdmin: u.is_admin });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 // ─── ADMIN: USERS ─────────────────────────────
@@ -100,7 +100,7 @@ app.get('/api/admin/users', auth, adminOnly, async (req, res) => {
       FROM users u ORDER BY u.created_at
     `);
     res.json(r.rows);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.post('/api/admin/users', auth, adminOnly, async (req, res) => {
@@ -111,11 +111,11 @@ app.post('/api/admin/users', auth, adminOnly, async (req, res) => {
     const hash = await bcrypt.hash(password, 10);
     const r = await pool.query(
       'INSERT INTO users (username,password_hash,display_name,is_admin) VALUES ($1,$2,$3,$4) RETURNING id,username,display_name,is_admin',
-      [username.toLowerCase(), hash, display_name, is_admin||false]
+      [username.toLowerCase(), hash, display_name, is_admin || false]
     );
     res.json(r.rows[0]);
-  } catch(e) {
-    if (e.code==='23505') return res.status(400).json({ error: 'Username sudah dipakai' });
+  } catch (e) {
+    if (e.code === '23505') return res.status(400).json({ error: 'Username sudah dipakai' });
     res.status(500).json({ error: e.message });
   }
 });
@@ -124,23 +124,23 @@ app.put('/api/admin/users/:id', auth, adminOnly, async (req, res) => {
   try {
     const { password, display_name, is_admin } = req.body;
     const sets = []; const params = []; let i = 1;
-    if (password)           { sets.push(`password_hash=$${i++}`); params.push(await bcrypt.hash(password,10)); }
-    if (display_name)       { sets.push(`display_name=$${i++}`);  params.push(display_name); }
-    if (is_admin !== undefined) { sets.push(`is_admin=$${i++}`);  params.push(is_admin); }
+    if (password) { sets.push(`password_hash=$${i++}`); params.push(await bcrypt.hash(password, 10)); }
+    if (display_name) { sets.push(`display_name=$${i++}`); params.push(display_name); }
+    if (is_admin !== undefined) { sets.push(`is_admin=$${i++}`); params.push(is_admin); }
     if (!sets.length) return res.status(400).json({ error: 'Tidak ada yang diupdate' });
     params.push(req.params.id);
     const r = await pool.query(`UPDATE users SET ${sets.join(',')} WHERE id=$${i} RETURNING id,username,display_name,is_admin`, params);
     res.json(r.rows[0]);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.delete('/api/admin/users/:id', auth, adminOnly, async (req, res) => {
   try {
-    if (String(req.params.id)===String(req.user.id))
+    if (String(req.params.id) === String(req.user.id))
       return res.status(400).json({ error: 'Tidak bisa hapus akun sendiri' });
     await pool.query('DELETE FROM users WHERE id=$1', [req.params.id]);
     res.json({ success: true });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.get('/api/admin/users/:id/data', auth, adminOnly, async (req, res) => {
@@ -173,11 +173,13 @@ app.get('/api/admin/users/:id/data', auth, adminOnly, async (req, res) => {
     );
     let prefsRow = await pool.query('SELECT * FROM user_preferences WHERE user_id=$1', [req.params.id]);
     const prefs = prefsRow.rows.length ? {
-      tabInCats:  JSON.parse(prefsRow.rows[0].tab_in_cats),
+      tabInCats: JSON.parse(prefsRow.rows[0].tab_in_cats),
       tabOutCats: JSON.parse(prefsRow.rows[0].tab_out_cats),
-    } : { tabInCats: [], tabOutCats: [] };
+      saldoWallets: prefsRow.rows[0].saldo_wallets ? JSON.parse(prefsRow.rows[0].saldo_wallets) : null,
+      tabWallets: prefsRow.rows[0].tab_wallets ? JSON.parse(prefsRow.rows[0].tab_wallets) : null,
+    } : { tabInCats: [], tabOutCats: [], saldoWallets: null, tabWallets: null };
     res.json({ wallets: wallets.rows, transactions: txs.rows, realBalance: realBalance.rows, prefs });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 // ─── ADMIN: ALL WALLETS (UNIFIED PERSONAL & SHARED) ───
@@ -205,7 +207,7 @@ app.get('/api/admin/wallets', auth, adminOnly, async (req, res) => {
   try {
     const r = await pool.query(`${adminWalletSelect} ORDER BY COALESCE(w.is_shared, FALSE) DESC, w.id ASC`);
     res.json(r.rows);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.post('/api/admin/wallets', auth, adminOnly, async (req, res) => {
@@ -232,8 +234,8 @@ app.post('/api/admin/wallets', auth, adminOnly, async (req, res) => {
 
     const full = await pool.query(`${adminWalletSelect} WHERE w.id = $1`, [wallet.id]);
     res.json(full.rows[0]);
-  } catch(e) {
-    await client.query('ROLLBACK').catch(()=>{});
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => { });
     res.status(500).json({ error: e.message });
   } finally {
     client.release();
@@ -282,8 +284,8 @@ app.put('/api/admin/wallets/:id', auth, adminOnly, async (req, res) => {
 
     const full = await pool.query(`${adminWalletSelect} WHERE w.id = $1`, [req.params.id]);
     res.json(full.rows[0]);
-  } catch(e) {
-    await client.query('ROLLBACK').catch(()=>{});
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => { });
     res.status(500).json({ error: e.message });
   } finally {
     client.release();
@@ -295,7 +297,7 @@ app.delete('/api/admin/wallets/:id', auth, adminOnly, async (req, res) => {
     const r = await pool.query('DELETE FROM wallets WHERE id=$1 RETURNING id', [req.params.id]);
     if (!r.rows.length) return res.status(404).json({ error: 'Dompet tidak ditemukan' });
     res.json({ success: true });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.get('/api/admin/wallets/:id/data', auth, adminOnly, async (req, res) => {
@@ -316,7 +318,7 @@ app.get('/api/admin/wallets/:id/data', auth, adminOnly, async (req, res) => {
       ORDER BY t.date DESC, t.id DESC LIMIT 500
     `, [req.params.id]);
     res.json({ wallets: w.rows, transactions: txs.rows });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 // ─── ADMIN: SHARED WALLETS (DOMPET BERSAMA) ───
@@ -364,7 +366,7 @@ app.get('/api/admin/shared-wallets', auth, adminOnly, async (req, res) => {
       ORDER BY w.created_at DESC, w.id DESC
     `);
     res.json(r.rows);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.get('/api/admin/personal-wallets', auth, adminOnly, async (req, res) => {
@@ -378,7 +380,7 @@ app.get('/api/admin/personal-wallets', auth, adminOnly, async (req, res) => {
       ORDER BY u.display_name, w.sort_order, w.id
     `);
     res.json(r.rows);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.post('/api/admin/shared-wallets', auth, adminOnly, async (req, res) => {
@@ -409,8 +411,8 @@ app.post('/api/admin/shared-wallets', auth, adminOnly, async (req, res) => {
       FROM wallets w WHERE w.id = $1
     `, [wallet.id]);
     res.json(full.rows[0]);
-  } catch(e) {
-    await client.query('ROLLBACK').catch(()=>{});
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => { });
     res.status(500).json({ error: e.message });
   } finally {
     client.release();
@@ -450,8 +452,8 @@ app.put('/api/admin/shared-wallets/:id', auth, adminOnly, async (req, res) => {
       FROM wallets w WHERE w.id = $1
     `, [req.params.id]);
     res.json(full.rows[0]);
-  } catch(e) {
-    await client.query('ROLLBACK').catch(()=>{});
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => { });
     res.status(500).json({ error: e.message });
   } finally {
     client.release();
@@ -488,8 +490,8 @@ app.post('/api/admin/shared-wallets/convert/:walletId', auth, adminOnly, async (
       FROM wallets w WHERE w.id = $1
     `, [req.params.walletId]);
     res.json(full.rows[0]);
-  } catch(e) {
-    await client.query('ROLLBACK').catch(()=>{});
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => { });
     res.status(500).json({ error: e.message });
   } finally {
     client.release();
@@ -501,7 +503,7 @@ app.delete('/api/admin/shared-wallets/:id', auth, adminOnly, async (req, res) =>
     const r = await pool.query('DELETE FROM wallets WHERE id=$1 AND COALESCE(is_shared,FALSE)=TRUE RETURNING id', [req.params.id]);
     if (!r.rows.length) return res.status(404).json({ error: 'Dompet bersama tidak ditemukan' });
     res.json({ success: true });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.get('/api/admin/shared-wallets/:id/data', auth, adminOnly, async (req, res) => {
@@ -522,7 +524,7 @@ app.get('/api/admin/shared-wallets/:id/data', auth, adminOnly, async (req, res) 
       ORDER BY t.date DESC, t.id DESC LIMIT 500
     `, [req.params.id]);
     res.json({ wallets: w.rows, transactions: txs.rows });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 // ─── WALLETS ──────────────────────────────────
@@ -552,20 +554,20 @@ app.get('/api/wallets', auth, async (req, res) => {
       ORDER BY COALESCE(wa.sort_order, w.sort_order), w.id
     `, [req.user.id]);
     res.json(r.rows);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.post('/api/wallets', auth, async (req, res) => {
   try {
     const { name, label, initial_balance } = req.body;
-    if (!name||!label) return res.status(400).json({ error: 'Nama dan label wajib' });
+    if (!name || !label) return res.status(400).json({ error: 'Nama dan label wajib' });
     const cnt = await pool.query('SELECT COUNT(*) FROM wallets WHERE user_id=$1 AND COALESCE(is_shared,FALSE)=FALSE', [req.user.id]);
     const r = await pool.query(
       'INSERT INTO wallets (user_id,name,label,sort_order,initial_balance,is_shared) VALUES ($1,$2,$3,$4,$5,FALSE) RETURNING *',
-      [req.user.id, name, label, parseInt(cnt.rows[0].count), initial_balance||0]
+      [req.user.id, name, label, parseInt(cnt.rows[0].count), initial_balance || 0]
     );
     res.json({ ...r.rows[0], access_role: 'owner', members: [] });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 
@@ -582,18 +584,18 @@ app.put('/api/wallets/reorder', auth, async (req, res) => {
       }
     }
     res.json({ success: true });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 app.put('/api/wallets/:id', auth, async (req, res) => {
   try {
     const { name, label, initial_balance } = req.body;
     const r = await pool.query(
       'UPDATE wallets SET name=$1,label=$2,initial_balance=$3 WHERE id=$4 AND user_id=$5 AND COALESCE(is_shared,FALSE)=FALSE RETURNING *',
-      [name, label, initial_balance||0, req.params.id, req.user.id]
+      [name, label, initial_balance || 0, req.params.id, req.user.id]
     );
     if (!r.rows.length) return res.status(403).json({ error: 'Hanya pemilik dompet personal yang dapat mengubah info dompet' });
     res.json({ ...r.rows[0], access_role: 'owner' });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.delete('/api/wallets/:id', auth, async (req, res) => {
@@ -609,7 +611,7 @@ app.delete('/api/wallets/:id', auth, async (req, res) => {
       return res.status(400).json({ error: 'Minimal harus ada 1 dompet' });
     await pool.query('DELETE FROM wallets WHERE id=$1 AND user_id=$2 AND COALESCE(is_shared,FALSE)=FALSE', [req.params.id, req.user.id]);
     res.json({ success: true });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 // ─── CATEGORIES ───────────────────────────────
@@ -623,7 +625,7 @@ app.get('/api/categories', auth, async (req, res) => {
       WHERE c.wallet_id=$1 GROUP BY c.id ORDER BY c.type,c.name
     `, [req.query.wallet_id]);
     res.json(r.rows);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.post('/api/categories', auth, async (req, res) => {
@@ -631,9 +633,9 @@ app.post('/api/categories', auth, async (req, res) => {
     const { wallet_id, name, type } = req.body;
     const access = await getWalletAccess(wallet_id, req.user.id);
     if (!canEditWalletContent(access)) return res.status(403).json({ error: 'Akses ditolak: Anda hanya memiliki akses lihat untuk dompet ini' });
-    const r = await pool.query('INSERT INTO categories (wallet_id,name,type) VALUES ($1,$2,$3) RETURNING *', [wallet_id,name,type]);
+    const r = await pool.query('INSERT INTO categories (wallet_id,name,type) VALUES ($1,$2,$3) RETURNING *', [wallet_id, name, type]);
     res.json(r.rows[0]);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.put('/api/categories/:id', auth, async (req, res) => {
@@ -648,7 +650,7 @@ app.put('/api/categories/:id', auth, async (req, res) => {
       [name, type, req.params.id]
     );
     res.json(r.rows[0]);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.delete('/api/categories/:id', auth, async (req, res) => {
@@ -659,7 +661,7 @@ app.delete('/api/categories/:id', auth, async (req, res) => {
     if (!canEditWalletContent(access)) return res.status(403).json({ error: 'Akses ditolak: Anda hanya memiliki akses lihat untuk dompet ini' });
     await pool.query('DELETE FROM categories WHERE id=$1', [req.params.id]);
     res.json({ success: true });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 // ─── SUB CATEGORIES ───────────────────────────
@@ -670,9 +672,9 @@ app.post('/api/sub-categories', auth, async (req, res) => {
     if (!c.rows.length) return res.status(404).json({ error: 'Kategori tidak ditemukan' });
     const access = await getWalletAccess(c.rows[0].wallet_id, req.user.id);
     if (!canEditWalletContent(access)) return res.status(403).json({ error: 'Akses ditolak: Anda hanya memiliki akses lihat untuk dompet ini' });
-    const r = await pool.query('INSERT INTO sub_categories (category_id,name) VALUES ($1,$2) RETURNING *', [category_id,name]);
+    const r = await pool.query('INSERT INTO sub_categories (category_id,name) VALUES ($1,$2) RETURNING *', [category_id, name]);
     res.json(r.rows[0]);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.put('/api/sub-categories/:id', auth, async (req, res) => {
@@ -684,7 +686,7 @@ app.put('/api/sub-categories/:id', auth, async (req, res) => {
     if (!canEditWalletContent(access)) return res.status(403).json({ error: 'Akses ditolak: Anda hanya memiliki akses lihat untuk dompet ini' });
     const r = await pool.query('UPDATE sub_categories SET name=$1 WHERE id=$2 RETURNING *', [name, req.params.id]);
     res.json(r.rows[0]);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.delete('/api/sub-categories/:id', auth, async (req, res) => {
@@ -695,7 +697,7 @@ app.delete('/api/sub-categories/:id', auth, async (req, res) => {
     if (!canEditWalletContent(access)) return res.status(403).json({ error: 'Akses ditolak: Anda hanya memiliki akses lihat untuk dompet ini' });
     await pool.query('DELETE FROM sub_categories WHERE id=$1', [req.params.id]);
     res.json({ success: true });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 // ─── TRANSACTIONS ─────────────────────────────
@@ -715,10 +717,10 @@ app.get('/api/transactions', auth, async (req, res) => {
     if (!access) return res.status(403).json({ error: 'Forbidden' });
     let q = txSel + ' WHERE t.wallet_id=$1';
     const p = [wallet_id];
-    if (month&&year) { q+=` AND EXTRACT(MONTH FROM t.date)=$2 AND EXTRACT(YEAR FROM t.date)=$3`; p.push(month,year); }
+    if (month && year) { q += ` AND EXTRACT(MONTH FROM t.date)=$2 AND EXTRACT(YEAR FROM t.date)=$3`; p.push(month, year); }
     q += ' ORDER BY t.date DESC, t.id DESC';
-    res.json((await pool.query(q,p)).rows);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+    res.json((await pool.query(q, p)).rows);
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.get('/api/transactions/all', auth, async (req, res) => {
@@ -738,10 +740,10 @@ app.get('/api/transactions/all', auth, async (req, res) => {
       WHERE (w.user_id=$1 AND COALESCE(w.is_shared,FALSE)=FALSE) OR wa.user_id=$1
     )`;
     const p = [req.user.id];
-    if (year) { p.push(year); q+=` AND EXTRACT(YEAR FROM t.date)=$${p.length}`; }
+    if (year) { p.push(year); q += ` AND EXTRACT(YEAR FROM t.date)=$${p.length}`; }
     q += ' ORDER BY t.date DESC, t.id DESC';
-    res.json((await pool.query(q,p)).rows);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+    res.json((await pool.query(q, p)).rows);
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.post('/api/transactions', auth, async (req, res) => {
@@ -755,11 +757,11 @@ app.post('/api/transactions', auth, async (req, res) => {
 
     const r = await pool.query(
       'INSERT INTO transactions (wallet_id,category_id,sub_category_id,type,amount,date,remark,created_by,updated_by,updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$8,NOW()) RETURNING id',
-      [wallet_id,cleanCatId,cleanSubCatId,type,amount,date,remark||'',req.user.id]
+      [wallet_id, cleanCatId, cleanSubCatId, type, amount, date, remark || '', req.user.id]
     );
     const full = await pool.query(txSel + ' WHERE t.id=$1', [r.rows[0].id]);
     res.json(full.rows[0]);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.put('/api/transactions/:id', auth, async (req, res) => {
@@ -776,7 +778,7 @@ app.put('/api/transactions/:id', auth, async (req, res) => {
     const r = await pool.query(
       `UPDATE transactions SET category_id=$1,sub_category_id=$2,type=$3,amount=$4,date=$5,remark=$6,updated_by=$7,updated_at=NOW()
        WHERE id=$8 RETURNING *`,
-      [cleanCatId,cleanSubCatId,type,amount,date,remark||'',req.user.id,req.params.id]
+      [cleanCatId, cleanSubCatId, type, amount, date, remark || '', req.user.id, req.params.id]
     );
 
     // Auto-rename file_name if transaction has attachment
@@ -795,12 +797,12 @@ app.put('/api/transactions/:id', auth, async (req, res) => {
 
     const full = await pool.query(txSel + ' WHERE t.id=$1', [tx.id]);
     res.json(full.rows[0]);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.delete('/api/transactions/:id', auth, async (req, res) => {
   try {
-    const tx = await pool.query('SELECT wallet_id, file_path FROM transactions WHERE id=$1',[req.params.id]);
+    const tx = await pool.query('SELECT wallet_id, file_path FROM transactions WHERE id=$1', [req.params.id]);
     if (!tx.rows.length) return res.status(404).json({ error: 'Not found' });
     const access = await getWalletAccess(tx.rows[0].wallet_id, req.user.id);
     if (!canEditWalletContent(access)) return res.status(403).json({ error: 'Akses ditolak: Anda hanya memiliki akses lihat untuk dompet ini' });
@@ -811,14 +813,14 @@ app.delete('/api/transactions/:id', auth, async (req, res) => {
     }
     await pool.query('DELETE FROM transactions WHERE id=$1', [req.params.id]);
     res.json({ success: true });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 // ─── FILE UPLOAD ──────────────────────────────
 app.post('/api/transactions/:id/upload', auth, upload.single('file'), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'File tidak ditemukan' });
-    const old = await pool.query('SELECT wallet_id, file_path FROM transactions WHERE id=$1',[req.params.id]);
+    const old = await pool.query('SELECT wallet_id, file_path FROM transactions WHERE id=$1', [req.params.id]);
     if (!old.rows.length) { fs.unlinkSync(req.file.path); return res.status(404).json({ error: 'Not found' }); }
     const access = await getWalletAccess(old.rows[0].wallet_id, req.user.id);
     if (!canEditWalletContent(access)) { fs.unlinkSync(req.file.path); return res.status(403).json({ error: 'Akses ditolak: Anda hanya memiliki akses lihat untuk dompet ini' }); }
@@ -833,12 +835,12 @@ app.post('/api/transactions/:id/upload', auth, upload.single('file'), async (req
       [filePath, req.file.originalname, req.user.id, req.params.id]
     );
     res.json({ file_path: filePath, file_name: req.file.originalname });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.delete('/api/transactions/:id/upload', auth, async (req, res) => {
   try {
-    const tx = await pool.query('SELECT wallet_id, file_path FROM transactions WHERE id=$1',[req.params.id]);
+    const tx = await pool.query('SELECT wallet_id, file_path FROM transactions WHERE id=$1', [req.params.id]);
     if (!tx.rows.length) return res.status(404).json({ error: 'Not found' });
     const access = await getWalletAccess(tx.rows[0].wallet_id, req.user.id);
     if (!canEditWalletContent(access)) return res.status(403).json({ error: 'Akses ditolak: Anda hanya memiliki akses lihat untuk dompet ini' });
@@ -847,9 +849,9 @@ app.delete('/api/transactions/:id/upload', auth, async (req, res) => {
       const fp = path.join(UPLOAD_DIR, path.basename(tx.rows[0].file_path));
       if (fs.existsSync(fp)) fs.unlinkSync(fp);
     }
-    await pool.query('UPDATE transactions SET file_path=NULL,file_name=NULL,updated_by=$1,updated_at=NOW() WHERE id=$2',[req.user.id, req.params.id]);
+    await pool.query('UPDATE transactions SET file_path=NULL,file_name=NULL,updated_by=$1,updated_at=NOW() WHERE id=$2', [req.user.id, req.params.id]);
     res.json({ success: true });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 // ─── SEARCH ───────────────────────────────────
@@ -869,7 +871,7 @@ app.get('/api/search', auth, async (req, res) => {
        ORDER BY t.date DESC LIMIT 100`, p
     );
     res.json(r.rows);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 // ─── REPORTS / COMPARISON ─────────────────────
@@ -877,7 +879,7 @@ app.get('/api/reports/comparison', auth, async (req, res) => {
   try {
     const { granularity = 'month', type = 'expense', start, end, wallet_id } = req.query;
     const txType = type === 'income' ? 'income' : 'expense';
-    
+
     // 1. Get user wallets filter (personal + shared access)
     let walletClause = `WHERE ((w.user_id = $1 AND COALESCE(w.is_shared, FALSE) = FALSE) OR EXISTS (SELECT 1 FROM wallet_access wa WHERE wa.wallet_id = w.id AND wa.user_id = $1))`;
     const params = [req.user.id];
@@ -898,7 +900,7 @@ app.get('/api/reports/comparison', auth, async (req, res) => {
 
     // Color palette mapping helper
     const COLOR_PALETTE = [
-      '#3b82f6', '#ef4444', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', 
+      '#3b82f6', '#ef4444', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899',
       '#06b6d4', '#f97316', '#84cc16', '#6366f1', '#14b8a6', '#d97706'
     ];
 
@@ -1002,7 +1004,7 @@ app.get('/api/reports/comparison', auth, async (req, res) => {
       periods,
       categories
     });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 // ─── TRANSACTION TEMPLATES ────────────────────
@@ -1010,7 +1012,7 @@ app.get('/api/templates', auth, async (req, res) => {
   try {
     const { wallet_id } = req.query;
     if (!wallet_id) return res.status(400).json({ error: 'wallet_id wajib diisi' });
-    
+
     const access = await getWalletAccess(wallet_id, req.user.id);
     if (!access) return res.status(403).json({ error: 'Forbidden' });
 
@@ -1023,7 +1025,7 @@ app.get('/api/templates', auth, async (req, res) => {
       ORDER BY t.usage_count DESC, t.id DESC
     `, [wallet_id]);
     res.json(r.rows);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.post('/api/templates', auth, async (req, res) => {
@@ -1041,14 +1043,14 @@ app.post('/api/templates', auth, async (req, res) => {
       RETURNING *
     `, [wallet_id, category_id, sub_category_id || null, name, icon || '📋', type, amount, remark || '']);
     res.json(r.rows[0]);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.put('/api/templates/:id', auth, async (req, res) => {
   try {
     const { id } = req.params;
     const { name, icon, category_id, sub_category_id, type, amount, remark } = req.body;
-    
+
     const check = await pool.query('SELECT wallet_id FROM transaction_templates WHERE id = $1', [id]);
     if (!check.rows.length) return res.status(404).json({ error: 'Template tidak ditemukan' });
     const access = await getWalletAccess(check.rows[0].wallet_id, req.user.id);
@@ -1061,7 +1063,7 @@ app.put('/api/templates/:id', auth, async (req, res) => {
       RETURNING *
     `, [name, icon || '📋', category_id, sub_category_id || null, type, amount, remark || '', id]);
     res.json(r.rows[0]);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.delete('/api/templates/:id', auth, async (req, res) => {
@@ -1074,7 +1076,7 @@ app.delete('/api/templates/:id', auth, async (req, res) => {
 
     await pool.query('DELETE FROM transaction_templates WHERE id = $1', [id]);
     res.json({ success: true });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.post('/api/templates/:id/use', auth, async (req, res) => {
@@ -1104,7 +1106,7 @@ app.post('/api/templates/:id/use', auth, async (req, res) => {
 
     const full = await pool.query(txSel + ' WHERE t.id=$1', [tx.rows[0].id]);
     res.json(full.rows[0]);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 const PORT = process.env.PORT || 3001;
@@ -1120,14 +1122,14 @@ app.listen(PORT, async () => {
         CHECK (type IN ('asset','debt','tab_in','tab_out'));
     `);
     console.log('Migration: real_balance type constraint updated');
-  } catch(e) {
+  } catch (e) {
     console.log('Migration note:', e.message);
   }
   // Migration: add pin_hash column if not exists
   try {
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS pin_hash VARCHAR(255) DEFAULT NULL;`);
     console.log('Migration: pin_hash column ready');
-  } catch(e) {
+  } catch (e) {
     console.log('Migration note (pin_hash):', e.message);
   }
   // Migration: create transaction_templates table and index if not exists
@@ -1151,7 +1153,7 @@ app.listen(PORT, async () => {
       CREATE INDEX IF NOT EXISTS idx_templates_wallet ON transaction_templates(wallet_id);
     `);
     console.log('Migration: transaction_templates table and index ready');
-  } catch(e) {
+  } catch (e) {
     console.log('Migration note (transaction_templates):', e.message);
   }
   // Migration: shared wallets (is_shared, wallet_access) & transaction user tracking (created_by, updated_by)
@@ -1178,9 +1180,11 @@ app.listen(PORT, async () => {
       WHERE t.wallet_id = w.id
         AND t.created_by IS NULL
         AND w.user_id IS NOT NULL;
+      ALTER TABLE user_preferences ADD COLUMN IF NOT EXISTS saldo_wallets TEXT DEFAULT NULL;
+      ALTER TABLE user_preferences ADD COLUMN IF NOT EXISTS tab_wallets TEXT DEFAULT NULL;
     `);
     console.log('Migration: shared wallets & tx user tracking ready');
-  } catch(e) {
+  } catch (e) {
     console.log('Migration note (shared wallets):', e.message);
   }
 });
@@ -1201,7 +1205,7 @@ app.put('/api/user/pin', auth, async (req, res) => {
     const hash = await bcrypt.hash(pin, 10);
     await pool.query('UPDATE users SET pin_hash=$1 WHERE id=$2', [hash, req.user.id]);
     res.json({ success: true, message: 'PIN berhasil diatur' });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 // Cek apakah user memiliki PIN (tanpa token, pakai username)
@@ -1212,7 +1216,7 @@ app.get('/api/user/has-pin', async (req, res) => {
     const r = await pool.query('SELECT pin_hash FROM users WHERE username=$1', [username.toLowerCase()]);
     if (!r.rows.length) return res.status(404).json({ error: 'User tidak ditemukan' });
     res.json({ hasPin: r.rows[0].pin_hash !== null });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 // Login dengan PIN
@@ -1232,7 +1236,7 @@ app.post('/api/login/pin', async (req, res) => {
       JWT_SECRET, { expiresIn: '30d' }
     );
     res.json({ token, displayName: u.display_name, isAdmin: u.is_admin });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 // ─── PREFERENCES ──────────────────────────────
@@ -1246,25 +1250,29 @@ app.get('/api/preferences', auth, async (req, res) => {
     }
     const p = r.rows[0];
     res.json({
-      menuOrder:      JSON.parse(p.menu_order),
+      menuOrder: JSON.parse(p.menu_order),
       hiddenSections: JSON.parse(p.hidden_sections),
-      tabInCats:      JSON.parse(p.tab_in_cats),
-      tabOutCats:     JSON.parse(p.tab_out_cats),
+      tabInCats: JSON.parse(p.tab_in_cats),
+      tabOutCats: JSON.parse(p.tab_out_cats),
+      saldoWallets: p.saldo_wallets ? JSON.parse(p.saldo_wallets) : null,
+      tabWallets: p.tab_wallets ? JSON.parse(p.tab_wallets) : null,
     });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.put('/api/preferences', auth, async (req, res) => {
   try {
-    const { menuOrder, hiddenSections, tabInCats, tabOutCats } = req.body;
+    const { menuOrder, hiddenSections, tabInCats, tabOutCats, saldoWallets, tabWallets } = req.body;
+    const saldoJson = Array.isArray(saldoWallets) ? JSON.stringify(saldoWallets) : null;
+    const tabJson = Array.isArray(tabWallets) ? JSON.stringify(tabWallets) : null;
     await pool.query(
-      `INSERT INTO user_preferences (user_id, menu_order, hidden_sections, tab_in_cats, tab_out_cats, updated_at)
-       VALUES ($1,$2,$3,$4,$5,NOW())
-       ON CONFLICT (user_id) DO UPDATE SET menu_order=$2, hidden_sections=$3, tab_in_cats=$4, tab_out_cats=$5, updated_at=NOW()`,
-      [req.user.id, JSON.stringify(menuOrder), JSON.stringify(hiddenSections), JSON.stringify(tabInCats), JSON.stringify(tabOutCats)]
+      `INSERT INTO user_preferences (user_id, menu_order, hidden_sections, tab_in_cats, tab_out_cats, saldo_wallets, tab_wallets, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,NOW())
+       ON CONFLICT (user_id) DO UPDATE SET menu_order=$2, hidden_sections=$3, tab_in_cats=$4, tab_out_cats=$5, saldo_wallets=$6, tab_wallets=$7, updated_at=NOW()`,
+      [req.user.id, JSON.stringify(menuOrder), JSON.stringify(hiddenSections), JSON.stringify(tabInCats), JSON.stringify(tabOutCats), saldoJson, tabJson]
     );
     res.json({ success: true });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 
@@ -1273,7 +1281,7 @@ app.get('/api/real-balance', auth, async (req, res) => {
   try {
     const r = await pool.query('SELECT * FROM real_balance_items WHERE user_id=$1 ORDER BY sort_order, id', [req.user.id]);
     res.json(r.rows);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.post('/api/real-balance', auth, async (req, res) => {
@@ -1285,7 +1293,7 @@ app.post('/api/real-balance', auth, async (req, res) => {
       [req.user.id, label, amount, type, parseInt(cnt.rows[0].count)]
     );
     res.json(r.rows[0]);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 
@@ -1296,7 +1304,7 @@ app.put('/api/real-balance/reorder', auth, async (req, res) => {
       await pool.query('UPDATE real_balance_items SET sort_order=$1 WHERE id=$2 AND user_id=$3', [i, order[i], req.user.id]);
     }
     res.json({ success: true });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 app.put('/api/real-balance/:id', auth, async (req, res) => {
   try {
@@ -1307,13 +1315,13 @@ app.put('/api/real-balance/:id', auth, async (req, res) => {
     );
     if (!r.rows.length) return res.status(404).json({ error: 'Not found' });
     res.json(r.rows[0]);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.delete('/api/real-balance/:id', auth, async (req, res) => {
   try {
     await pool.query('DELETE FROM real_balance_items WHERE id=$1 AND user_id=$2', [req.params.id, req.user.id]);
     res.json({ success: true });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 

@@ -1,8 +1,55 @@
 import React, { useState } from 'react';
-import { fRp, MONTHS } from '../api';
-import { Landmark, ArrowDownLeft, ArrowUpRight, Settings, ChevronDown } from 'lucide-react';
+import { apiFetch, fRp, MONTHS } from '../api';
+import { Landmark, ArrowDownLeft, ArrowUpRight, Settings, ChevronDown, SlidersHorizontal, Check, Users } from 'lucide-react';
 
-export default function Tabungan({ wallets, allData, prefs }) {
+export default function Tabungan({ token, wallets, allData, prefs, onPrefsChange }) {
+  const [showWalletFilter, setShowWalletFilter] = useState(false);
+  const [savingFilter, setSavingFilter] = useState(false);
+
+  const activeTabWallets = Array.isArray(prefs?.tabWallets)
+    ? wallets.filter(w => prefs.tabWallets.includes(w.id))
+    : wallets;
+
+  const cleanWalletLabel = w => (w.label || '').replace(/^[\uD800-\uDBFF][\uDC00-\uDFFF]|\p{Emoji}\s*/gu, '').trim() || w.name;
+
+  const toggleTabWallet = async (walletId) => {
+    if (!token || !onPrefsChange || savingFilter) return;
+    const base = Array.isArray(prefs?.tabWallets) ? prefs.tabWallets : wallets.map(w => w.id);
+    const updatedIds = base.includes(walletId) ? base.filter(id => id !== walletId) : [...base, walletId];
+    const nextPrefs = {
+      menuOrder: prefs?.menuOrder || [],
+      hiddenSections: prefs?.hiddenSections || [],
+      tabInCats: prefs?.tabInCats || [],
+      tabOutCats: prefs?.tabOutCats || [],
+      saldoWallets: prefs?.saldoWallets ?? null,
+      tabWallets: updatedIds,
+    };
+    setSavingFilter(true);
+    try {
+      await apiFetch('/preferences', { method: 'PUT', body: JSON.stringify(nextPrefs) }, token);
+      onPrefsChange(nextPrefs);
+    } catch {}
+    finally { setSavingFilter(false); }
+  };
+
+  const resetTabWallets = async () => {
+    if (!token || !onPrefsChange || savingFilter) return;
+    const nextPrefs = {
+      menuOrder: prefs?.menuOrder || [],
+      hiddenSections: prefs?.hiddenSections || [],
+      tabInCats: prefs?.tabInCats || [],
+      tabOutCats: prefs?.tabOutCats || [],
+      saldoWallets: prefs?.saldoWallets ?? null,
+      tabWallets: null,
+    };
+    setSavingFilter(true);
+    try {
+      await apiFetch('/preferences', { method: 'PUT', body: JSON.stringify(nextPrefs) }, token);
+      onPrefsChange(nextPrefs);
+    } catch {}
+    finally { setSavingFilter(false); }
+  };
+
   const tabInCats  = prefs?.tabInCats  || [];
   const tabOutCats = prefs?.tabOutCats || [];
   const hasConfig  = tabInCats.length > 0 || tabOutCats.length > 0;
@@ -10,7 +57,7 @@ export default function Tabungan({ wallets, allData, prefs }) {
   const isTabIn  = t => tabInCats.some(k  => (t.sub_category_name||t.category_name||'').toLowerCase().trim()===k.toLowerCase().trim());
   const isTabOut = t => tabOutCats.some(k => (t.sub_category_name||t.category_name||'').toLowerCase().trim()===k.toLowerCase().trim());
 
-  const allTxs = wallets.flatMap(w => {
+  const allTxs = activeTabWallets.flatMap(w => {
     const txs = allData[w.id]?.transactions || [];
     return txs.map(t => ({ ...t, _walletLabel: w.label }));
   });
@@ -43,14 +90,33 @@ export default function Tabungan({ wallets, allData, prefs }) {
   const [open, setOpen] = useState({});
   const toggle = k => setOpen(prev => ({ ...prev, [k]: !prev[k] }));
 
-  const walletNames = wallets.map(w => (w.label || '').replace(/^[\uD800-\uDBFF][\uDC00-\uDFFF]|\p{Emoji}\s*/gu, '').trim()).join(' + ');
+  const walletNames = activeTabWallets.length
+    ? activeTabWallets.map(w => cleanWalletLabel(w)).join(' + ')
+    : 'Belum ada dompet dipilih';
 
   return (
     <div>
       {/* HERO CARD */}
       <div style={s.hero}>
-        <div style={s.heroLabel}>
-          <Landmark size={18} color="var(--primary)" /> Tabungan Gabungan
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:4}}>
+          <span style={{width:70}}/>
+          <div style={s.heroLabel}>
+            <Landmark size={18} color="var(--primary)" /> Tabungan Gabungan
+          </div>
+          {token && onPrefsChange && wallets.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => setShowWalletFilter(v => !v)}
+              style={{
+                background: showWalletFilter ? 'var(--primary)' : 'var(--bg-section)',
+                color: showWalletFilter ? '#111' : 'var(--text-sub)',
+                border:'1px solid var(--border)', borderRadius:10, padding:'4px 9px',
+                fontSize:10, fontWeight:700, cursor:'pointer', display:'inline-flex', alignItems:'center', gap:4
+              }}
+            >
+              <SlidersHorizontal size={11} /> Dompet
+            </button>
+          ) : <span style={{width:70}}/>}
         </div>
         <div style={{fontSize:11,color:'var(--text-sub)',marginBottom:8}}>{walletNames}</div>
         <div style={{...s.amount, color: totalTab >= 0 ? '#22c55e' : '#ef4444'}}>{fRp(totalTab)}</div>
@@ -70,6 +136,51 @@ export default function Tabungan({ wallets, allData, prefs }) {
           </div>
         </div>
       </div>
+
+      {showWalletFilter && (
+        <div style={{background:'var(--bg-section)',border:'1px solid var(--border)',borderRadius:16,padding:12,marginBottom:14}}>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
+            <span style={{fontSize:12,fontWeight:700,color:'var(--text)'}}>Dompet yang Masuk Tabungan:</span>
+            <button
+              type="button"
+              onClick={resetTabWallets}
+              disabled={savingFilter}
+              style={{
+                fontSize:10, fontWeight:700, padding:'3px 8px', borderRadius:8, cursor:'pointer',
+                border:'1px solid var(--border)',
+                background: prefs?.tabWallets == null ? 'var(--primary)' : 'var(--bg-card)',
+                color: prefs?.tabWallets == null ? '#111' : 'var(--text-sub)'
+              }}
+            >
+              Semua Dompet
+            </button>
+          </div>
+          <div style={{display:'flex',flexWrap:'wrap',gap:6}}>
+            {wallets.map(w => {
+              const selected = !Array.isArray(prefs?.tabWallets) || prefs.tabWallets.includes(w.id);
+              return (
+                <button
+                  key={`f-tab-${w.id}`}
+                  type="button"
+                  disabled={savingFilter}
+                  onClick={() => toggleTabWallet(w.id)}
+                  style={{
+                    fontSize:11, fontWeight:700, padding:'5px 10px', borderRadius:16, cursor:'pointer',
+                    display:'inline-flex', alignItems:'center', gap:4,
+                    background: selected ? 'var(--primary-light)' : 'var(--bg-card)',
+                    color: selected ? 'var(--text)' : 'var(--text-muted)',
+                    border: `1.5px solid ${selected ? 'var(--primary)' : 'var(--border)'}`,
+                  }}
+                >
+                  {selected && <Check size={12} />}
+                  {w.is_shared && <Users size={11} style={{opacity:0.8}} />}
+                  {cleanWalletLabel(w)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {!hasConfig && (
         <div style={s.warning}>
