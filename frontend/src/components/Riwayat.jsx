@@ -150,6 +150,7 @@ export default function Riwayat({ data, token, wallet, canEdit = true, onRefresh
         const isInc   = t.type === 'income';
         const accentColor = isInc ? '#22c55e' : '#ef4444';
         const dotBg       = isInc ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.12)';
+        const catColor    = t.category_color || data.categories?.find(c => c.id === t.category_id)?.color || null;
         /* Format tanggal */
         const dateObj = new Date(t.date);
         const day     = dateObj.getDate();
@@ -161,7 +162,7 @@ export default function Riwayat({ data, token, wallet, canEdit = true, onRefresh
         );
         const timeStr = formatUpdateTime(t.updated_at || t.created_at);
         return (
-          <div key={t.id} style={s.txItem}>
+          <div key={t.id} style={{...s.txItem, borderLeft: catColor ? `4px solid ${catColor}` : '1px solid var(--border)'}}>
             {/* DATE BADGE */}
             <div style={{...s.dateBadge, background: dotBg, color: accentColor}}>
               <span style={{fontSize:18,fontWeight:900,lineHeight:1}}>{day}</span>
@@ -173,9 +174,25 @@ export default function Riwayat({ data, token, wallet, canEdit = true, onRefresh
               <div style={{fontSize:14,fontWeight:700,color:'var(--text)',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>
                 {display}
               </div>
-              <div style={{fontSize:11,color:'var(--text-sub)',marginTop:2}}>
-                {t.category_name}
-                {t.remark && t.remark!==display ? ' · '+t.remark : ''}
+              <div style={{display:'flex',alignItems:'center',flexWrap:'wrap',gap:6,marginTop:4}}>
+                {t.category_name && (
+                  <span style={{
+                    display:'inline-flex', alignItems:'center', gap:5,
+                    padding:'2px 8px', borderRadius:8, fontSize:10, fontWeight:700,
+                    background: catColor ? `${catColor}1F` : 'var(--bg-section)',
+                    color: catColor || 'var(--text-sub)',
+                    border: catColor ? `1px solid ${catColor}45` : '1px solid var(--border)',
+                    whiteSpace:'nowrap'
+                  }}>
+                    {catColor && <span style={{width:7,height:7,borderRadius:'50%',background:catColor,flexShrink:0}} />}
+                    {t.category_name}
+                  </span>
+                )}
+                {t.remark && t.remark!==display && (
+                  <span style={{fontSize:11,color:'var(--text-sub)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>
+                    {t.remark}
+                  </span>
+                )}
               </div>
               {(updaterName || t.file_path) && (
                 <div style={{display:'flex',alignItems:'center',flexWrap:'wrap',gap:8,marginTop:4}}>

@@ -168,6 +168,11 @@ DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='user_preferences' AND column_name='tab_wallets') THEN
     ALTER TABLE user_preferences ADD COLUMN tab_wallets TEXT DEFAULT NULL;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='categories' AND column_name='color') THEN
+    ALTER TABLE categories ADD COLUMN color VARCHAR(20) DEFAULT NULL;
+  END IF;
 END $$;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_categories_wallet_color ON categories(wallet_id, LOWER(color)) WHERE color IS NOT NULL;
 
 

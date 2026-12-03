@@ -1,27 +1,60 @@
 import { swalConfirm } from '../swal.js';
-import React, { useState } from 'react';
-import { apiFetch } from '../api';
-import { Tag, Plus, ArrowDownLeft, ArrowUpRight, Check, X, Edit3, Trash2, Loader2, Eye } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { apiFetch, CATEGORY_COLORS } from '../api';
+import { Tag, Plus, ArrowDownLeft, ArrowUpRight, Check, X, Edit3, Trash2, Loader2, Eye, Palette } from 'lucide-react';
 
 export default function Kategori({ data, token, wallet, canEdit = true, onRefresh }) {
   const allowEdit = canEdit && wallet?.access_role !== 'view';
   const [newCatName, setNewCatName]   = useState('');
   const [newCatType, setNewCatType]   = useState('expense');
+  const [newCatColor, setNewCatColor] = useState('');
   const [newSubName, setNewSubName]   = useState({});   // catId -> string
-  const [editCat,    setEditCat]      = useState(null); // { id, name, type }
+  const [editCat,    setEditCat]      = useState(null); // { id, name, type, color }
+  const [colorCatId, setColorCatId]   = useState(null); // catId with open quick color picker
   const [editSub,    setEditSub]      = useState(null); // { id, name }
   const [loading,    setLoading]      = useState(false);
   const [error,      setError]        = useState('');
+
+  const usedColorMap = useMemo(() => {
+    const map = {};
+    (data.categories || []).forEach(c => {
+      if (c.color) map[c.color.toLowerCase()] = c;
+    });
+    return map;
+  }, [data.categories]);
+
+  const getNextUnusedColor = () => {
+    for (const c of CATEGORY_COLORS) {
+      if (!usedColorMap[c.toLowerCase()]) return c.toLowerCase();
+    }
+    return CATEGORY_COLORS[0];
+  };
+
+  useEffect(() => {
+    if (!newCatColor || usedColorMap[newCatColor.toLowerCase()]) {
+      setNewCatColor(getNextUnusedColor());
+    }
+  }, [usedColorMap]);
 
   const incCats = data.categories.filter(c => c.type==='income');
   const expCats = data.categories.filter(c => c.type==='expense');
 
   const addCat = async () => {
     if (!newCatName.trim()) return;
+    const chosenColor = (newCatColor || getNextUnusedColor()).toLowerCase();
+    if (usedColorMap[chosenColor]) {
+      setError(`Warna sudah dipakai kategori "${usedColorMap[chosenColor].name}"`);
+      return;
+    }
     setLoading(true); setError('');
     try {
-      await apiFetch('/categories', { method:'POST', body: JSON.stringify({ wallet_id: wallet.id, name: newCatName.trim(), type: newCatType }) }, token);
-      setNewCatName(''); onRefresh();
+      await apiFetch('/categories', {
+        method:'POST',
+        body: JSON.stringify({ wallet_id: wallet.id, name: newCatName.trim(), type: newCatType, color: chosenColor })
+      }, token);
+      setNewCatName('');
+      setNewCatColor('');
+      onRefresh();
     } catch(e) { setError(e.message); }
     finally { setLoading(false); }
   };
@@ -37,10 +70,38 @@ export default function Kategori({ data, token, wallet, canEdit = true, onRefres
 
   const saveEditCat = async () => {
     if (!editCat?.name?.trim()) return;
-    setLoading(true);
+    const chosenColor = editCat.color ? editCat.color.toLowerCase() : null;
+    if (chosenColor && usedColorMap[chosenColor] && usedColorMap[chosenColor].id !== editCat.id) {
+      setError(`Warna sudah dipakai kategori "${usedColorMap[chosenColor].name}"`);
+      return;
+    }
+    setLoading(true); setError('');
     try {
-      await apiFetch(`/categories/${editCat.id}`, { method:'PUT', body: JSON.stringify({ name: editCat.name, type: editCat.type }) }, token);
+      await apiFetch(`/categories/${editCat.id}`, {
+        method:'PUT',
+        body: JSON.stringify({ name: editCat.name, type: editCat.type, color: chosenColor })
+      }, token);
       setEditCat(null); onRefresh();
+    } catch(e) { setError(e.message); }
+    finally { setLoading(false); }
+  };
+
+  const saveQuickColor = async (cat, color) => {
+    const normalized = String(color || '').toLowerCase();
+    if (!/^#[0-9a-f]{6}$/i.test(normalized)) return;
+    const usedBy = usedColorMap[normalized];
+    if (usedBy && usedBy.id !== cat.id) {
+      setError(`Warna sudah dipakai kategori "${usedBy.name}"`);
+      return;
+    }
+    setLoading(true); setError('');
+    try {
+      await apiFetch(`/categories/${cat.id}`, {
+        method:'PUT',
+        body: JSON.stringify({ name: cat.name, type: cat.type, color: normalized })
+      }, token);
+      setColorCatId(null);
+      onRefresh();
     } catch(e) { setError(e.message); }
     finally { setLoading(false); }
   };
@@ -105,6 +166,25 @@ export default function Kategori({ data, token, wallet, canEdit = true, onRefres
               <option value="income">Pemasukan</option>
             </select>
           </div>
+          <div style={{marginBottom:12}}>
+            <div style={{fontSize:11,fontWeight:700,color:'var(--text-sub)',marginBottom:6,display:'flex',alignItems:'center',justifyContent:'space-between'}}>
+              <span>Warna Kategori (harus unik)</span>
+              <span style={{display:'inline-flex',alignItems:'center',gap:5,fontSize:10,color:'var(--text-muted)'}}>
+                <span style={{width:10,height:10,borderRadius:'50%',background:newCatColor||'#3b82f6',display:'inline-block'}}/>
+                {newCatColor}
+              </span>
+            </div>
+            <ColorSwatchGrid
+              selectedColor={newCatColor}
+              usedColorMap={usedColorMap}
+              excludeCatId={null}
+              onSelect={(col) => {
+                setError('');
+                setNewCatColor(col);
+              }}
+              onConflict={(conflictCat) => setError(`Warna sudah dipakai kategori "${conflictCat.name}"`)}
+            />
+          </div>
           <button style={s.btnAdd} onClick={addCat} disabled={loading || !newCatName.trim()}>
             {loading ? 'Menyimpan...' : 'Tambah Kategori'}
           </button>
@@ -129,7 +209,7 @@ export default function Kategori({ data, token, wallet, canEdit = true, onRefres
           </div>
           {!list.length && <div style={s.empty}>Belum ada kategori</div>}
           {list.map(cat => (
-            <div key={cat.id} style={s.catBox}>
+            <div key={cat.id} style={{...s.catBox, borderLeft: cat.color ? `4px solid ${cat.color}` : '1px solid var(--border)'}}>
               {/* Kategori header */}
               <div style={s.catHeader}>
                 {editCat?.id === cat.id ? (
@@ -146,10 +226,30 @@ export default function Kategori({ data, token, wallet, canEdit = true, onRefres
                   </div>
                 ) : (
                   <>
-                    <span style={{fontWeight:700,fontSize:14,color:'var(--text)'}}>{cat.name}</span>
+                    <div style={{display:'flex',alignItems:'center',gap:8}}>
+                      <span style={{
+                        width:12, height:12, borderRadius:'50%', flexShrink:0,
+                        background: cat.color || 'var(--border)',
+                        border: '1.5px solid rgba(0,0,0,0.12)'
+                      }}/>
+                      <span style={{fontWeight:700,fontSize:14,color:'var(--text)'}}>{cat.name}</span>
+                    </div>
                     {allowEdit && (
                       <div style={{display:'flex',gap:6}}>
-                        <button style={s.btnEdit} onClick={()=>setEditCat({id:cat.id,name:cat.name,type:cat.type})}>
+                        <button
+                          style={{
+                            ...s.btnEdit,
+                            gap:4,
+                            background: colorCatId === cat.id ? 'var(--primary-light)' : 'var(--bg-section)',
+                            borderColor: colorCatId === cat.id ? 'var(--primary)' : 'var(--border)',
+                          }}
+                          onClick={()=>setColorCatId(prev => prev === cat.id ? null : cat.id)}
+                          title="Pilih / Buat Warna Kategori"
+                        >
+                          <Palette size={13} color={cat.color || 'var(--text)'} />
+                          <span style={{fontSize:11,fontWeight:700}}>Warna</span>
+                        </button>
+                        <button style={s.btnEdit} onClick={()=>setEditCat({id:cat.id,name:cat.name,type:cat.type,color:cat.color})}>
                           <Edit3 size={13} />
                         </button>
                         <button style={s.btnDel} onClick={()=>deleteCat(cat.id)}>
@@ -160,6 +260,27 @@ export default function Kategori({ data, token, wallet, canEdit = true, onRefres
                   </>
                 )}
               </div>
+
+              {/* Quick color picker panel */}
+              {allowEdit && colorCatId === cat.id && (
+                <div style={{padding:'10px 14px',background:'var(--bg-card)',borderBottom:'1px solid var(--border)'}}>
+                  <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
+                    <span style={{fontSize:11,fontWeight:700,color:'var(--text-sub)'}}>
+                      Pilih Warna untuk "{cat.name}" (warna terpakai dinonaktifkan)
+                    </span>
+                    <button style={{background:'none',border:'none',color:'var(--text-muted)',cursor:'pointer'}} onClick={()=>setColorCatId(null)}>
+                      <X size={14} />
+                    </button>
+                  </div>
+                  <ColorSwatchGrid
+                    selectedColor={cat.color}
+                    usedColorMap={usedColorMap}
+                    excludeCatId={cat.id}
+                    onSelect={(col) => saveQuickColor(cat, col)}
+                    onConflict={(conflictCat) => setError(`Warna sudah dipakai kategori "${conflictCat.name}"`)}
+                  />
+                </div>
+              )}
 
               {/* Sub categories */}
               <div style={{padding:'8px 14px 14px'}}>
@@ -211,6 +332,85 @@ export default function Kategori({ data, token, wallet, canEdit = true, onRefres
           ))}
         </div>
       ))}
+    </div>
+  );
+}
+
+function ColorSwatchGrid({ selectedColor, usedColorMap, excludeCatId, onSelect, onConflict }) {
+  const [customHex, setCustomHex] = useState(selectedColor || '#3b82f6');
+  const normSel = (selectedColor || '').toLowerCase();
+
+  return (
+    <div style={{display:'flex',flexWrap:'wrap',gap:7,alignItems:'center'}}>
+      {CATEGORY_COLORS.map(col => {
+        const norm = col.toLowerCase();
+        const usedBy = usedColorMap[norm];
+        const isUsedByOther = Boolean(usedBy && usedBy.id !== excludeCatId);
+        const isSelected = normSel === norm;
+        return (
+          <button
+            key={col}
+            type="button"
+            disabled={isUsedByOther}
+            onClick={() => onSelect(norm)}
+            title={isUsedByOther ? `Sudah dipakai: ${usedBy.name}` : col}
+            style={{
+              width: 26,
+              height: 26,
+              borderRadius: '50%',
+              background: col,
+              border: isSelected ? '2.5px solid var(--text)' : '2px solid rgba(0,0,0,0.12)',
+              opacity: isUsedByOther ? 0.25 : 1,
+              cursor: isUsedByOther ? 'not-allowed' : 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 0,
+              boxShadow: isSelected ? '0 0 0 2px var(--bg-card)' : 'none',
+              position: 'relative',
+            }}
+          >
+            {isSelected && <Check size={13} color="#fff" strokeWidth={3} />}
+            {isUsedByOther && <X size={12} color="#fff" strokeWidth={2.5} />}
+          </button>
+        );
+      })}
+
+      {/* Tombol Buat Warna Kustom */}
+      <label
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 5,
+          padding: '4px 10px',
+          borderRadius: 16,
+          border: '1.5px dashed var(--border)',
+          background: 'var(--bg-section)',
+          color: 'var(--text)',
+          fontSize: 11,
+          fontWeight: 700,
+          cursor: 'pointer',
+        }}
+        title="Buat warna kustom sendiri"
+      >
+        <Palette size={12} />
+        <span>Buat Warna</span>
+        <input
+          type="color"
+          value={customHex}
+          onChange={e => {
+            const val = e.target.value.toLowerCase();
+            setCustomHex(val);
+            const usedBy = usedColorMap[val];
+            if (usedBy && usedBy.id !== excludeCatId) {
+              onConflict(usedBy);
+            } else {
+              onSelect(val);
+            }
+          }}
+          style={{width: 0, height: 0, opacity: 0, position: 'absolute', pointerEvents: 'none'}}
+        />
+      </label>
     </div>
   );
 }

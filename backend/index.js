@@ -614,6 +614,41 @@ app.delete('/api/wallets/:id', auth, async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+// ─── CATEGORY COLOR HELPERS ──────────────────
+const CATEGORY_COLORS = [
+  '#3b82f6', '#ef4444', '#10b981', '#f59e0b', '#8b5cf6',
+  '#ec4899', '#06b6d4', '#f97316', '#84cc16', '#6366f1',
+  '#14b8a6', '#eab308', '#d946ef', '#0ea5e9', '#e11d48',
+  '#22c55e', '#a855f7', '#78716c', '#0284c7', '#b45309'
+];
+
+function hslToHex(h, s, l) {
+  s /= 100; l /= 100;
+  const a = s * Math.min(l, 1 - l);
+  const f = n => {
+    const k = (n + h / 30) % 12;
+    const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+    return Math.round(255 * color).toString(16).padStart(2, '0');
+  };
+  return `#${f(0)}${f(8)}${f(4)}`;
+}
+
+async function pickUnusedCategoryColor(walletId, excludeCatId = null) {
+  const r = await pool.query(
+    'SELECT LOWER(color) AS color FROM categories WHERE wallet_id=$1 AND color IS NOT NULL' + (excludeCatId ? ' AND id<>$2' : ''),
+    excludeCatId ? [walletId, excludeCatId] : [walletId]
+  );
+  const used = new Set(r.rows.map(x => x.color));
+  for (const c of CATEGORY_COLORS) {
+    if (!used.has(c.toLowerCase())) return c.toLowerCase();
+  }
+  for (let i = 0; i < 360; i++) {
+    const hex = hslToHex((i * 137.508) % 360, 70, 50).toLowerCase();
+    if (!used.has(hex)) return hex;
+  }
+  return '#3b82f6';
+}
+
 // ─── CATEGORIES ───────────────────────────────
 app.get('/api/categories', auth, async (req, res) => {
   try {
@@ -630,27 +665,58 @@ app.get('/api/categories', auth, async (req, res) => {
 
 app.post('/api/categories', auth, async (req, res) => {
   try {
-    const { wallet_id, name, type } = req.body;
+    const { wallet_id, name, type, color } = req.body;
     const access = await getWalletAccess(wallet_id, req.user.id);
     if (!canEditWalletContent(access)) return res.status(403).json({ error: 'Akses ditolak: Anda hanya memiliki akses lihat untuk dompet ini' });
-    const r = await pool.query('INSERT INTO categories (wallet_id,name,type) VALUES ($1,$2,$3) RETURNING *', [wallet_id, name, type]);
+
+    let finalColor = color ? String(color).trim().toLowerCase() : null;
+    if (finalColor) {
+      if (!/^#[0-9a-f]{6}$/i.test(finalColor)) return res.status(400).json({ error: 'Format warna harus hex, misal #3b82f6' });
+      const dup = await pool.query('SELECT id, name FROM categories WHERE wallet_id=$1 AND LOWER(color)=LOWER($2)', [wallet_id, finalColor]);
+      if (dup.rows.length) return res.status(400).json({ error: `Warna sudah dipakai kategori "${dup.rows[0].name}"` });
+    } else {
+      finalColor = await pickUnusedCategoryColor(wallet_id);
+    }
+
+    const r = await pool.query('INSERT INTO categories (wallet_id,name,type,color) VALUES ($1,$2,$3,$4) RETURNING *', [wallet_id, name, type, finalColor]);
     res.json(r.rows[0]);
-  } catch (e) { res.status(500).json({ error: e.message }); }
+  } catch (e) {
+    if (e.code === '23505') return res.status(400).json({ error: 'Warna sudah dipakai kategori lain di dompet ini' });
+    res.status(500).json({ error: e.message });
+  }
 });
 
 app.put('/api/categories/:id', auth, async (req, res) => {
   try {
-    const { name, type } = req.body;
-    const cat = await pool.query('SELECT wallet_id FROM categories WHERE id=$1', [req.params.id]);
+    const { name, type, color } = req.body;
+    const cat = await pool.query('SELECT * FROM categories WHERE id=$1', [req.params.id]);
     if (!cat.rows.length) return res.status(404).json({ error: 'Not found' });
-    const access = await getWalletAccess(cat.rows[0].wallet_id, req.user.id);
+    const cur = cat.rows[0];
+    const access = await getWalletAccess(cur.wallet_id, req.user.id);
     if (!canEditWalletContent(access)) return res.status(403).json({ error: 'Akses ditolak: Anda hanya memiliki akses lihat untuk dompet ini' });
+
+    let finalColor = cur.color;
+    if (color !== undefined) {
+      const normalized = color ? String(color).trim().toLowerCase() : null;
+      if (normalized) {
+        if (!/^#[0-9a-f]{6}$/i.test(normalized)) return res.status(400).json({ error: 'Format warna harus hex, misal #3b82f6' });
+        const dup = await pool.query('SELECT id, name FROM categories WHERE wallet_id=$1 AND LOWER(color)=LOWER($2) AND id<>$3', [cur.wallet_id, normalized, req.params.id]);
+        if (dup.rows.length) return res.status(400).json({ error: `Warna sudah dipakai kategori "${dup.rows[0].name}"` });
+        finalColor = normalized;
+      } else {
+        finalColor = await pickUnusedCategoryColor(cur.wallet_id, req.params.id);
+      }
+    }
+
     const r = await pool.query(
-      'UPDATE categories SET name=$1,type=$2 WHERE id=$3 RETURNING *',
-      [name, type, req.params.id]
+      'UPDATE categories SET name=$1,type=$2,color=$3 WHERE id=$4 RETURNING *',
+      [name ?? cur.name, type ?? cur.type, finalColor, req.params.id]
     );
     res.json(r.rows[0]);
-  } catch (e) { res.status(500).json({ error: e.message }); }
+  } catch (e) {
+    if (e.code === '23505') return res.status(400).json({ error: 'Warna sudah dipakai kategori lain di dompet ini' });
+    res.status(500).json({ error: e.message });
+  }
 });
 
 app.delete('/api/categories/:id', auth, async (req, res) => {
@@ -701,7 +767,7 @@ app.delete('/api/sub-categories/:id', auth, async (req, res) => {
 });
 
 // ─── TRANSACTIONS ─────────────────────────────
-const txSel = `SELECT t.*, c.name AS category_name, c.type AS category_type, sc.name AS sub_category_name,
+const txSel = `SELECT t.*, c.name AS category_name, c.type AS category_type, c.color AS category_color, sc.name AS sub_category_name,
                       cu.display_name AS created_by_name, cu.username AS created_by_username,
                       uu.display_name AS updated_by_name, uu.username AS updated_by_username
                FROM transactions t
@@ -890,7 +956,7 @@ app.get('/api/reports/comparison', auth, async (req, res) => {
 
     // 2. Fetch categories for user/wallet
     const catQuery = `
-      SELECT DISTINCT c.id, c.name 
+      SELECT DISTINCT c.id, c.name, c.color
       FROM categories c
       JOIN wallets w ON w.id = c.wallet_id
       ${walletClause} AND c.type = $${params.length + 1}
@@ -959,7 +1025,7 @@ app.get('/api/reports/comparison', auth, async (req, res) => {
       catMap[cat.name] = {
         id: String(cat.id),
         name: cat.name,
-        color: COLOR_PALETTE[idx % COLOR_PALETTE.length],
+        color: cat.color || COLOR_PALETTE[idx % COLOR_PALETTE.length],
         totals: {}
       };
       periods.forEach(p => { catMap[cat.name].totals[p] = 0; });
@@ -1182,8 +1248,16 @@ app.listen(PORT, async () => {
         AND w.user_id IS NOT NULL;
       ALTER TABLE user_preferences ADD COLUMN IF NOT EXISTS saldo_wallets TEXT DEFAULT NULL;
       ALTER TABLE user_preferences ADD COLUMN IF NOT EXISTS tab_wallets TEXT DEFAULT NULL;
+      ALTER TABLE categories ADD COLUMN IF NOT EXISTS color VARCHAR(20) DEFAULT NULL;
     `);
-    console.log('Migration: shared wallets & tx user tracking ready');
+    // Backfill distinct colors for existing categories that don't have one yet
+    const missingColors = await pool.query('SELECT id, wallet_id FROM categories WHERE color IS NULL ORDER BY wallet_id, type, id');
+    for (const cat of missingColors.rows) {
+      const col = await pickUnusedCategoryColor(cat.wallet_id, cat.id);
+      await pool.query('UPDATE categories SET color=$1 WHERE id=$2', [col, cat.id]);
+    }
+    await pool.query('CREATE UNIQUE INDEX IF NOT EXISTS idx_categories_wallet_color ON categories(wallet_id, LOWER(color)) WHERE color IS NOT NULL;');
+    console.log('Migration: shared wallets, tx tracking & category colors ready');
   } catch (e) {
     console.log('Migration note (shared wallets):', e.message);
   }
