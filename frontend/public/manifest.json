@@ -1,17 +1,49 @@
 {
+  "id": "/",
   "name": "Catatan Keuangan",
-  "short_name": "Catatan",
-  "description": "Kelola keuangan pribadi dengan mudah dan cerdas",
+  "short_name": "Keuangan",
+  "description": "Kelola keuangan pribadi dan dompet bersama dengan mudah dan cerdas",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#667eea",
-  "theme_color": "#667eea",
-  "orientation": "portrait",
+  "orientation": "portrait-primary",
+  "background_color": "#111115",
+  "theme_color": "#ffd233",
+  "lang": "id",
+  "categories": ["finance", "productivity"],
   "icons": [
     {
-      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💰</text></svg>",
-      "sizes": "any",
-      "type": "image/svg+xml"
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Buka Catatan Keuangan",
+      "short_name": "Keuangan",
+      "description": "Buka ringkasan & catat transaksi keuangan",
+      "url": "/",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }

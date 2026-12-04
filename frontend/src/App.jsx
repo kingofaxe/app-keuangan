@@ -5,6 +5,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import LoginPage from './pages/LoginPage';
 import MainPage  from './pages/MainPage';
 import AdminPage from './pages/AdminPage';
+import PwaManager from './components/PwaManager';
 
 function PrivateRoute({ children }) {
   const { isLoggedIn } = useAuth();
@@ -27,6 +28,7 @@ export default function App() {
             <Route path="/admin" element={<AdminRoute><AdminPage /></AdminRoute>} />
             <Route path="/*"     element={<PrivateRoute><MainPage /></PrivateRoute>} />
           </Routes>
+          <PwaManager />
         </BrowserRouter>
       </AuthProvider>
     </ThemeProvider>

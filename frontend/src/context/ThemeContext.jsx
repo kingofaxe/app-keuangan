@@ -16,6 +16,10 @@ export function ThemeProvider({ children }) {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    const meta = document.querySelector('meta[name="theme-color"]:not([media])');
+    if (meta) {
+      meta.setAttribute('content', dark ? '#171721' : '#ffd233');
+    }
   }, [dark]);
 
   return (
